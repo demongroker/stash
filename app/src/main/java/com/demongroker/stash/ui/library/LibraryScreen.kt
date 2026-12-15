@@ -113,19 +113,25 @@ fun LibraryScreen(
           )
         }
       }
-      Box(
-        modifier = Modifier
-          .align(Alignment.CenterEnd)
-          .fillMaxHeight()
-          .width(32.dp)
-          .background(
-            Brush.horizontalGradient(
-              0f to Color.Transparent,
-              0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
-              1f to MaterialTheme.colorScheme.background,
+      // matchParentSize does not influence the parent's measurement; fillMaxHeight
+      // directly here stretched the chips Box over the whole remaining column and
+      // clipped the banner, scan row and grid to zero height. The outer Box takes
+      // the parent's size; the inner one is then a normal 32 dp strip.
+      Box(modifier = Modifier.matchParentSize()) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .fillMaxHeight()
+            .width(32.dp)
+            .background(
+              Brush.horizontalGradient(
+                0f to Color.Transparent,
+                0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                1f to MaterialTheme.colorScheme.background,
+              ),
             ),
-          ),
-      )
+        )
+      }
     }
     if (!StashState.safScanned) {
       Row(

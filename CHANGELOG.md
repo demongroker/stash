@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 — Library blank root cause
+
+- Chip-row fade overlay used `fillMaxHeight()` inside the wrap-content chips Box, which
+  stretched that Box to all remaining Column height and clipped the banner, scanning row
+  and poster grid to zero height. Now `matchParentSize()` (does not affect parent size).
+- Android 13+: asks for POST_NOTIFICATIONS on launch so the ScanService progress
+  notification is visible.
+
 ## 0.2.2 — heat pill + Library scan-state fixes
 
 - Heat pill: readHeat now only accepts thermal zones whose `type` names a temperature

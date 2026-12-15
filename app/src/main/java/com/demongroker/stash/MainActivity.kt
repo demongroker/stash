@@ -23,6 +23,12 @@ class MainActivity : ComponentActivity() {
   /** One scan per activity instance; resumes reload the cached result instead. */
   private var scanRequested = false
 
+  private val notificationLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+      // Shown or not, the foreground ScanService still runs; this only lets the
+      // scan-progress notification be visible on Android 13+.
+    }
+
   private val permissionLauncher =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
       // Granted or not: a refused permission just means an empty library + a
@@ -46,7 +52,18 @@ class MainActivity : ComponentActivity() {
       } else {
         permissionLauncher.launch(videoPermission)
       }
+      askNotificationPermission()
     }
+  }
+
+  /** Android 13+: POST_NOTIFICATIONS so the scan notification is visible. */
+  private fun askNotificationPermission() {
+    if (Build.VERSION.SDK_INT < 33) return
+    val granted = ContextCompat.checkSelfPermission(
+      this,
+      Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+    if (!granted) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
   }
 
   override fun onResume() {
