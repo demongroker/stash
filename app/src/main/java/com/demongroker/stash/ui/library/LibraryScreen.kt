@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,7 +69,9 @@ fun LibraryScreen(
   var filter by rememberSaveable { mutableStateOf(initialFilter) }
   var selected by remember { mutableStateOf(setOf<String>()) }
   var note by remember { mutableStateOf<String?>(null) }
-  val titles = StashState.titles.ifEmpty { if (StashState.scanned) emptyList() else FakeData.titles }
+  val titles = StashState.titles.ifEmpty {
+    if (StashState.scanning || StashState.scanned) emptyList() else FakeData.titles
+  }
   val filtered = LibraryFilter.apply(titles, filter, query)
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -74,7 +79,12 @@ fun LibraryScreen(
     if (uri != null) scope.launch { StashState.setSafTree(context.applicationContext, uri) }
   }
 
-  Column(modifier = Modifier.fillMaxSize()) {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      // Library has no TopAppBar, so the root owns the status-bar inset here.
+      .windowInsetsPadding(WindowInsets.statusBars),
+  ) {
     OutlinedTextField(
       value = query,
       onValueChange = { query = it },
@@ -107,10 +117,12 @@ fun LibraryScreen(
         modifier = Modifier
           .align(Alignment.CenterEnd)
           .fillMaxHeight()
-          .width(24.dp)
+          .width(32.dp)
           .background(
             Brush.horizontalGradient(
-              listOf(Color.Transparent, MaterialTheme.colorScheme.background),
+              0f to Color.Transparent,
+              0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+              1f to MaterialTheme.colorScheme.background,
             ),
           ),
       )
@@ -175,7 +187,26 @@ fun LibraryScreen(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
       )
     }
-    if (filtered.isEmpty()) {
+    if (StashState.scanning) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        CircularProgressIndicator(modifier = Modifier.width(20.dp), strokeWidth = 2.dp)
+        Text(
+          text = if (titles.isEmpty()) "Scanning your library…" else "Scanning your library… ${titles.size} found",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    if (StashState.scanning && titles.isEmpty()) {
+      // Keep the banner above visible; show progress instead of "Nothing matches".
+      Box(modifier = Modifier.fillMaxSize())
+    } else if (filtered.isEmpty()) {
       EmptyLibrary(onShowAll = { filter = LibraryFilter.ALL; query = "" })
     } else {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

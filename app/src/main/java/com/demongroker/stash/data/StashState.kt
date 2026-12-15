@@ -1,6 +1,7 @@
 package com.demongroker.stash.data
 
 import android.content.Context
+import com.demongroker.stash.ScanService
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -59,6 +60,7 @@ object StashState {
         titles = rows.map { it.toStashTitle() }
         scanned = true
         safScanned = SafStore.tree(context) != null
+        subtitleFiles = titles.count { it.externalSub != null }
       }
     }
   }
@@ -87,7 +89,7 @@ object StashState {
     }
   }
 
-  /** Stores the SAF grant (rooted at /storage/emulated/0) and rescans. */
+  /** Stores the SAF grant (rooted at /storage/emulated/0) and rescans via the service. */
   suspend fun setSafTree(context: Context, uri: Uri) {
     val resolver = context.contentResolver
     runCatching {
@@ -97,7 +99,7 @@ object StashState {
       )
     }
     SafStore.setTree(context, uri)
-    refresh(context)
+    runCatching { ScanService.start(context) }
   }
 
   suspend fun readDeviceStats(context: Context) = withContext(Dispatchers.IO) {

@@ -20,11 +20,15 @@ class MainActivity : ComponentActivity() {
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
+  /** One scan per activity instance; resumes reload the cached result instead. */
+  private var scanRequested = false
+
   private val permissionLauncher =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
       // Granted or not: a refused permission just means an empty library + a
       // re-prompt, the app keeps working.
-      lifecycleScope.launch { StashState.refresh(applicationContext) }
+      scanRequested = false
+      if (hasVideoPermission()) requestScanIfNeeded()
     }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,13 +41,30 @@ class MainActivity : ComponentActivity() {
     }
     lifecycleScope.launch {
       StashState.loadCached(applicationContext)
-      val granted = ContextCompat.checkSelfPermission(this@MainActivity, videoPermission) ==
-        PackageManager.PERMISSION_GRANTED
-      if (granted) {
-        StashState.refresh(applicationContext)
+      if (hasVideoPermission()) {
+        requestScanIfNeeded()
       } else {
         permissionLauncher.launch(videoPermission)
       }
     }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // The scan lives in ScanService; pick up whatever it wrote every time the
+    // screen comes back (including after HyperOS froze the process).
+    lifecycleScope.launch {
+      StashState.loadCached(applicationContext)
+      if (hasVideoPermission()) requestScanIfNeeded()
+    }
+  }
+
+  private fun hasVideoPermission(): Boolean =
+    ContextCompat.checkSelfPermission(this, videoPermission) == PackageManager.PERMISSION_GRANTED
+
+  private fun requestScanIfNeeded() {
+    if (scanRequested || StashState.scanning) return
+    scanRequested = true
+    ScanService.start(applicationContext)
   }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 — M1 device fixes
+
+- Library root now applies the status-bar inset (no TopAppBar there, so the search
+  field was sitting under the clock).
+- Visible scanning state ("Scanning your library… n found") and the external-subs
+  banner stays on screen while scanning; the empty state no longer fires mid-scan.
+- The scan runs in a dataSync foreground service (`ScanService`) with an ongoing
+  notification, so HyperOS can no longer freeze the process and kill a cold-start
+  scan when the screen locks; `onResume` reloads the cached Room result.
+- Chip-row edge fade widened to 32 dp with a stronger stop so clipped chips fade out.
+
 ## 0.2.0 — M1 real index
 
 - Real MediaStore video index over Movies, Download/0000, Download/1DMP and
