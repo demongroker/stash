@@ -32,4 +32,31 @@ val StashTypography = Typography(
     letterSpacing = 0.6.sp,
     fontFeatureSettings = "tnum",
   ),
+  // M3 defaults for any style not listed above (Snackbar uses bodyMedium) are
+  // Roboto-based. Declaring them here with null fontFamily keeps every text in
+  // the app on the same system font and keeps numbers tabular.
+  bodyMedium = TextStyle(
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
+    fontWeight = FontWeight.Normal,
+    fontFeatureSettings = "tnum",
+  ),
+  bodySmall = TextStyle(
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
+    fontWeight = FontWeight.Normal,
+    fontFeatureSettings = "tnum",
+  ),
+  labelLarge = TextStyle(
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum",
+  ),
+  titleMedium = TextStyle(
+    fontSize = 16.sp,
+    lineHeight = 24.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontFeatureSettings = "tnum",
+  ),
 )

@@ -1,5 +1,6 @@
 package com.demongroker.stash.ui
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -53,6 +54,9 @@ fun StashApp() {
   }
 
   Scaffold(
+    // Screens own the status-bar inset via their TopAppBar; applying it here too
+    // pushed the header down twice. Only the bottom bar inset is handled here.
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     bottomBar = {
       if (!onDetail) {
         NavigationBar {

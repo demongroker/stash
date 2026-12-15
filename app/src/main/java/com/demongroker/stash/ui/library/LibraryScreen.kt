@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -66,20 +68,34 @@ fun LibraryScreen(
       leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
       placeholder = { Text("Search titles") },
     )
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp, vertical = 4.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      LibraryFilter.chips.forEach { (key, label) ->
-        FilterChip(
-          selected = filter == key,
-          onClick = { filter = key },
-          label = { Text(label) },
-        )
+    // Right-edge fade so the chip row reads as scrollable instead of ending mid-word.
+    Box(modifier = Modifier.fillMaxWidth()) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .horizontalScroll(rememberScrollState())
+          .padding(start = 16.dp, end = 28.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        LibraryFilter.chips.forEach { (key, label) ->
+          FilterChip(
+            selected = filter == key,
+            onClick = { filter = key },
+            label = { Text(label) },
+          )
+        }
       }
+      Box(
+        modifier = Modifier
+          .align(Alignment.CenterEnd)
+          .fillMaxHeight()
+          .width(24.dp)
+          .background(
+            Brush.horizontalGradient(
+              listOf(Color.Transparent, MaterialTheme.colorScheme.background),
+            ),
+          ),
+      )
     }
     if (filtered.isEmpty()) {
       EmptyLibrary(onShowAll = { filter = LibraryFilter.ALL; query = "" })

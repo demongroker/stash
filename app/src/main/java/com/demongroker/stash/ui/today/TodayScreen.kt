@@ -132,10 +132,12 @@ private fun StorageRing() {
 
 @Composable
 private fun HeatAndBatteryPill() {
-  val heatColor: Color = when (Format.heatState(FakeData.HEAT_CELSIUS)) {
+  // Neutral below 70 °C, amber 70-74, red >=75 (spec). Only amber/red carry the warning icon.
+  val heatState = Format.heatState(FakeData.HEAT_CELSIUS)
+  val heatColor: Color = when (heatState) {
     HeatState.RED -> Palette.ErrorRed
     HeatState.AMBER -> Palette.Warn
-    HeatState.OK -> Palette.Mint
+    HeatState.OK -> Palette.TextSecondary
   }
   Surface(
     shape = RoundedCornerShape(50),
@@ -146,7 +148,9 @@ private fun HeatAndBatteryPill() {
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Icon(Icons.Default.Warning, null, tint = heatColor, modifier = Modifier.size(16.dp))
+      if (heatState != HeatState.OK) {
+        Icon(Icons.Default.Warning, null, tint = heatColor, modifier = Modifier.size(16.dp))
+      }
       Text(
         text = "${FakeData.HEAT_CELSIUS} °C · Battery ${FakeData.BATTERY_PERCENT}%",
         style = MaterialTheme.typography.labelMedium,

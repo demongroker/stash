@@ -2,13 +2,16 @@ package com.demongroker.stash.ui.detail
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -97,14 +100,23 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
         .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      PosterArt(
-        title = title,
-        modifier = Modifier
-          .fillMaxWidth()
-          .aspectRatio(2f / 3f),
-        cornerRadius = 16.dp,
-        letterSize = 96.sp,
-      )
+      // Baron's M0 note: the poster used to fill the whole viewport and push
+      // the metadata chips and subtitle verdict below the fold. Cap it at 40 %
+      // of the screen height (2:3 width follows).
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        val maxPosterHeight = LocalConfiguration.current.screenHeightDp.dp * 0.40f
+        val posterHeight = minOf(maxWidth * 1.5f, maxPosterHeight)
+        val posterWidth = posterHeight * (2f / 3f)
+        PosterArt(
+          title = title,
+          modifier = Modifier.size(posterWidth, posterHeight),
+          cornerRadius = 16.dp,
+          letterSize = 64.sp,
+        )
+      }
       Text(text = title.name, style = MaterialTheme.typography.displaySmall)
       ChipRow(title)
       Text(
@@ -188,18 +200,35 @@ private fun ActionRow(
   onCompress: () -> Unit,
   onShare: () -> Unit,
 ) {
+  // 2x2 layout so all four actions stay on screen (the old single row clipped
+  // "Share" off the right edge on the POCO).
   Surface(color = MaterialTheme.colorScheme.surface) {
-    Row(
+    Column(
       modifier = Modifier
         .fillMaxWidth()
-        .horizontalScroll(rememberScrollState())
         .padding(horizontal = 16.dp, vertical = 10.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Button(onClick = onPlay, modifier = Modifier.heightIn(min = 56.dp)) { Text("Play in Vela") }
-      OutlinedButton(onClick = onFix, modifier = Modifier.heightIn(min = 56.dp)) { Text("Fix subs") }
-      OutlinedButton(onClick = onCompress, modifier = Modifier.heightIn(min = 56.dp)) { Text("Compress") }
-      OutlinedButton(onClick = onShare, modifier = Modifier.heightIn(min = 56.dp)) { Text("Share") }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+          onClick = onPlay,
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) { Text("Play in Vela", maxLines = 1) }
+        OutlinedButton(
+          onClick = onFix,
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) { Text("Fix subs", maxLines = 1) }
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+          onClick = onCompress,
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) { Text("Compress", maxLines = 1) }
+        OutlinedButton(
+          onClick = onShare,
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+        ) { Text("Share", maxLines = 1) }
+      }
     }
   }
 }

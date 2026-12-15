@@ -51,7 +51,7 @@ fun SubtitleBadge(state: SubtitleState, driftSeconds: Int, modifier: Modifier = 
   val (label, color) = when (state) {
     SubtitleState.OK -> "✓" to Palette.Mint
     SubtitleState.DRIFT -> "⚠ ${driftSeconds}s" to Palette.Warn
-    SubtitleState.MISSING -> "no subs" to Palette.ErrorRed
+    SubtitleState.MISSING -> "no subs" to Palette.Warn
   }
   Text(
     text = label,
