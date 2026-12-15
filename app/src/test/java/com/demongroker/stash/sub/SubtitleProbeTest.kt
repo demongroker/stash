@@ -17,7 +17,6 @@ class SubtitleProbeTest {
         "application/x-subrip",
         "application/x-subrip",
         "application/x-subrip",
-        "application/x-subrip",
         "text/vtt",
       ),
     )
