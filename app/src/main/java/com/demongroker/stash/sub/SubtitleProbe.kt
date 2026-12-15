@@ -29,7 +29,7 @@ data class EmbeddedInfo(
  * permission is needed beyond READ_MEDIA_VIDEO because the URI is ours to read.
  *
  * The platform MediaExtractor on this device only reports video/audio tracks for
- * MKV, so subtitle streams (text/*, subrip, ssa, ttml, vtt) were invisible.
+ * MKV, so subtitle streams (text/…, subrip, ssa, ttml, vtt) were invisible.
  * Media3's MatroskaExtractor / Mp4Extractor enumerate them properly; the platform
  * extractor stays as a fallback if Media3 cannot open the file.
  */
