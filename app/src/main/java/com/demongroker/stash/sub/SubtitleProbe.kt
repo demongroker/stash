@@ -5,8 +5,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.DataReader
 import androidx.media3.common.Format
-import androidx.media3.common.Metadata
+import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.extractor.DefaultExtractorInput
@@ -15,6 +16,7 @@ import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.TrackOutput.CryptoData
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mp4.Mp4Extractor
 
@@ -88,10 +90,9 @@ object SubtitleProbe {
     }
     for (factory in factories) {
       val collector = TrackCollector()
-      val dataSource = ContentDataSource(context, uri)
+      val dataSource = ContentDataSource(context)
       try {
-        dataSource.open(DataSpec(uri))
-        val length = dataSource.length
+        val length = dataSource.open(DataSpec(uri))
         val extractor = factory()
         val input = DefaultExtractorInput(
           dataSource,
@@ -131,23 +132,36 @@ object SubtitleProbe {
           }
 
           override fun sampleData(
-            input: TrackOutput.DataReader,
+            input: DataReader,
             length: Int,
             allowFormatAdjustment: Boolean,
             sampleDataPart: Int,
-            sampleTimestampUs: Long,
-          ): Int = input.skip(length)
+          ): Int = skip(input, length)
+
+          override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
+            data.skipBytes(length)
+          }
 
           override fun sampleMetadata(
             timeUs: Long,
-            format: Format?,
-            metadata: Metadata,
-            data: ByteArray,
+            metadataType: Int,
+            size: Int,
             offset: Int,
-            length: Int,
+            cryptoData: CryptoData?,
           ) {}
 
           override fun durationUs(durationUs: Long) {}
+
+          private fun skip(input: DataReader, length: Int): Int {
+            val scratch = ByteArray(8192)
+            var remaining = length
+            while (remaining > 0) {
+              val n = input.read(scratch, 0, minOf(remaining, scratch.size))
+              if (n <= 0) return if (n == androidx.media3.common.C.RESULT_END_OF_INPUT) n else C.RESULT_END_OF_INPUT
+              remaining -= n
+            }
+            return length
+          }
         }
       }
 
