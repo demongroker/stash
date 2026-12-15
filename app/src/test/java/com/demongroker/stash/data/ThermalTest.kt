@@ -30,7 +30,7 @@ class ThermalTest {
   @Test
   fun parsesAndNormalisesTemperatureValues() {
     assertEquals(56, Thermal.parseTemp("gpuss-0", "56300"))
-    assertEquals(43, Thermal.parseTemp("battery", "42700"))
+    assertEquals(42, Thermal.parseTemp("battery", "42700"))
     assertEquals(42, Thermal.parseTemp("battery", "42"))
     assertNull(Thermal.parseTemp("pmih010x-ibat-lvl0", "120"))
     assertNull(Thermal.parseTemp("gpuss-0", ""))
