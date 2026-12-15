@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 — media roots moved to /storage/emulated/0/Stash
+
+- VIDEO_ROOTS = `stash/films/`, `stash/clips/` (was movies/, download/0000, download/1dmp,
+  download/videodroid). `isClip` = not under `stash/films/`. Adult/ is not scanned.
+- SAF subtitle walk unchanged (depth 6): reaches `stash/films/<title>/*.srt` and `stash/subs/`.
+
 ## 0.2.3 — Library blank root cause
 
 - Chip-row fade overlay used `fillMaxHeight()` inside the wrap-content chips Box, which

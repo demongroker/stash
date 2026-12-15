@@ -20,16 +20,15 @@ data class ScanResult(
 )
 
 /**
- * M1 index: MediaStore.Video (READ_MEDIA_VIDEO) filtered to the four roots,
+ * M1 index: MediaStore.Video (READ_MEDIA_VIDEO) filtered to the Stash roots
+ * (stash/films/, stash/clips/; Adult/ is never scanned),
  * plus optional external subtitles walked through the user-granted SAF tree.
  * External subtitle verdicts are only MISSING after a scan has actually run.
  */
 object StashScanner {
   private val VIDEO_ROOTS = listOf(
-    "movies/",
-    "download/0000/",
-    "download/1dmp/",
-    "download/videodroid/",
+    "stash/films/",
+    "stash/clips/",
   )
   private const val MAX_SUBTITLE_DEPTH = 6
   private val YEAR = Regex("""\((19|20)\d{2}\)""")
@@ -103,7 +102,7 @@ object StashScanner {
           id = "m$id-$safeName",
           name = prettyName(displayName),
           year = YEAR.find(displayName)?.value?.filter { it.isDigit() }?.toIntOrNull(),
-          isClip = !relPath.startsWith("movies/"),
+          isClip = !relPath.startsWith("stash/films/"),
           sizeBytes = size,
           durationMs = duration,
           bitrateKbps = bitrateKbps,
