@@ -170,7 +170,11 @@ object SubtitleLogic {
     }
     return TIMESTAMP.replace(text) { m ->
       val ms = parseTimestamp(m) ?: return@replace m.value
-      formatTimestamp((ms + offsetMs).coerceAtLeast(0L), vtt = m.value.contains('.'))
+      formatTimestamp(
+        (ms + offsetMs).coerceAtLeast(0L),
+        vtt = m.value.contains('.'),
+        short = m.value.count { it == ':' } == 1,
+      )
     }
   }
 
@@ -184,13 +188,17 @@ object SubtitleLogic {
     return String.format(java.util.Locale.US, "%d:%02d:%02d.%02d", h, m, s, cs)
   }
 
-  private fun formatTimestamp(ms: Long, vtt: Boolean): String {
+  private fun formatTimestamp(ms: Long, vtt: Boolean, short: Boolean = false): String {
     val h = ms / 3_600_000
     val m = (ms / 60_000) % 60
     val s = (ms / 1_000) % 60
     val frac = ms % 1_000
     val sep = if (vtt) '.' else ','
-    return String.format(java.util.Locale.US, "%02d:%02d:%02d%s%03d", h, m, s, sep, frac)
+    return if (short) {
+      String.format(java.util.Locale.US, "%02d:%02d%s%03d", m, s, sep, frac)
+    } else {
+      String.format(java.util.Locale.US, "%02d:%02d:%02d%s%03d", h, m, s, sep, frac)
+    }
   }
 
   /** Output name for "Apply as copy": <video stem>.synced.srt, original untouched. */
@@ -198,9 +206,10 @@ object SubtitleLogic {
     videoFileName.substringBeforeLast('.', videoFileName).trim() + ".synced.srt"
 
   private fun parseTimestamp(m: MatchResult): Long? {
-    val h = m.groupValues[1].toLong()
-    val mm = m.groupValues[2].toLong()
-    val ss = m.groupValues[3].let { if (it.isEmpty()) 0L else it.toLong() }
+    val short = m.groupValues[3].isEmpty()
+    val h = if (short) 0L else m.groupValues[1].toLong()
+    val mm = if (short) m.groupValues[1].toLong() else m.groupValues[2].toLong()
+    val ss = if (short) m.groupValues[2].toLong() else m.groupValues[3].toLong()
     val frac = m.groupValues[4].padEnd(3, '0').take(3).toLong()
     return (h * 3_600_000L) + (mm * 60_000L) + (ss * 1_000L) + frac
   }
