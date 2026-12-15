@@ -109,9 +109,9 @@ object SubtitleLogic {
   }
 
   private fun parseTimestamp(m: MatchResult): Long? {
-    val h = m.groupValues[3].let { if (it.isEmpty()) 0L else it.toLong() }
-    val mm = m.groupValues[1].toLong()
-    val ss = m.groupValues[2].toLong()
+    val h = m.groupValues[1].toLong()
+    val mm = m.groupValues[2].toLong()
+    val ss = m.groupValues[3].let { if (it.isEmpty()) 0L else it.toLong() }
     val frac = m.groupValues[4].padEnd(3, '0').take(3).toLong()
     return (h * 3_600_000L) + (mm * 60_000L) + (ss * 1_000L) + frac
   }
