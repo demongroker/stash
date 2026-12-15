@@ -24,6 +24,8 @@ import androidx.media3.extractor.mp4.Mp4Extractor
 data class EmbeddedInfo(
   val subtitleTracks: Int,
   val videoCodec: String,
+  /** Subset of subtitleTracks that are image-based (PGS/VobSub): countable, not readable as cue text. */
+  val imageSubtitleTracks: Int = 0,
 )
 
 /**
@@ -45,6 +47,14 @@ object SubtitleProbe {
     "text/x-ssa",
   )
 
+  private val IMAGE_SUBTITLE_MIMES = listOf(
+    "application/pgs",
+    "application/vobsub",
+    "application/x-vobsub",
+    "application/dvd_subtitle",
+    "application/x-pgs",
+  )
+
   fun probe(context: Context, uri: Uri): EmbeddedInfo {
     val media3 = runCatching { probeWithMedia3(context, uri) }.getOrNull()
     if (media3 != null && (media3.subtitleTracks > 0 || media3.videoCodec.isNotEmpty())) return media3
@@ -55,17 +65,27 @@ object SubtitleProbe {
   /** Pure classifier so the MIME rules are unit-testable on the JVM. */
   fun classify(mimes: List<String>): EmbeddedInfo {
     var subs = 0
+    var imageSubs = 0
     var codec = ""
     for (mime in mimes) {
       val m = mime.lowercase()
-      if (isSubtitleMime(m)) {
+      if (isImageSubtitleMime(m)) {
+        // PGS / VobSub are real subtitle tracks (mpv/Vela render them), just not
+        // cue-readable for drift checks. Count them for "has subtitles".
+        subs++
+        imageSubs++
+      } else if (isSubtitleMime(m)) {
         subs++
       } else if (m.startsWith("video/") && codec.isEmpty()) {
         codec = videoCodecName(m)
       }
     }
-    return EmbeddedInfo(subtitleTracks = subs, videoCodec = codec)
+    return EmbeddedInfo(subtitleTracks = subs, videoCodec = codec, imageSubtitleTracks = imageSubs)
   }
+
+  private fun isImageSubtitleMime(m: String): Boolean =
+    IMAGE_SUBTITLE_MIMES.any { m.contains(it) } ||
+      m.contains("pgs") || m.contains("vobsub") || m.contains("dvd_subtitle")
 
   private fun isSubtitleMime(m: String): Boolean =
     m.startsWith("text/") ||

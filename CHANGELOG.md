@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7 — count image-based subtitles (PGS / VobSub)
+
+- `SubtitleProbe.classify` now counts PGS and VobSub tracks (`application/pgs`,
+  `application/vobsub`, `dvd_subtitle`, any MIME containing pgs/vobsub/dvd_subtitle)
+  as embedded subtitle tracks and flags them in `EmbeddedInfo.imageSubtitleTracks`.
+  They count for "has subtitles"; drift checks never parse their cue text.
+  Fixes Succubus (3 PGS) and Salon Kitty (6 PGS) reading "no subs"; Needs subtitles 11 → 9.
+
 ## 0.2.6 — embedded subtitle tracks via Media3 extractors
 
 - SubtitleProbe now uses Media3 `MatroskaExtractor` / `Mp4Extractor` (media3 1.8.0) to
