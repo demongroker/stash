@@ -30,9 +30,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demongroker.stash.data.FakeData
@@ -43,13 +47,19 @@ import com.demongroker.stash.ui.components.PosterArt
 import com.demongroker.stash.ui.components.SubtitleBadge
 import com.demongroker.stash.util.Format
 import kotlinx.coroutines.launch
+import com.demongroker.stash.ScanService
+import com.demongroker.stash.data.SubtitleWriter
+import androidx.compose.material3.SnackbarDuration
+import android.net.Uri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(titleId: String, onBack: () -> Unit) {
   val title = StashState.find(titleId) ?: FakeData.findTitle(titleId)
+  val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
+  var showFix by remember { mutableStateOf(false) }
   val explain: (String) -> Unit = { action ->
     scope.launch { snackbarHostState.showSnackbar("$action arrives in a later stage") }
   }
@@ -91,7 +101,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = { ActionRow(onPlay = { explain("Play in Vela") }, onFix = { explain("Fix subs") }, onCompress = { explain("Compress") }, onShare = { explain("Share") }) },
+    bottomBar = { ActionRow(onPlay = { explain("Play in Vela") }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { explain("Share") }) },
   ) { padding ->
     Column(
       modifier = Modifier
@@ -153,6 +163,13 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
           }
         }
       }
+      if (title.detail.isNotBlank()) {
+        Text(
+          text = "Verdict: ${title.detail}",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
       if (title.subtitleState != SubtitleState.OK && title.tracks.isEmpty()) {
         Text(
           text = "Fix subs will compare a candidate .srt against the video duration and apply it as a copy.",
@@ -161,6 +178,26 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
         )
       }
     }
+  }
+  if (showFix) {
+    FixSubsSheet(
+      title = title,
+      onDismiss = { showFix = false },
+      onApplied = { createdUri, fileName ->
+        showFix = false
+        scope.launch {
+          val result = snackbarHostState.showSnackbar(
+            message = "Applied $fileName (original untouched)",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Long,
+          )
+          if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+            SubtitleWriter.delete(context.applicationContext, Uri.parse(createdUri))
+          }
+          runCatching { ScanService.start(context.applicationContext) }
+        }
+      },
+    )
   }
 }
 

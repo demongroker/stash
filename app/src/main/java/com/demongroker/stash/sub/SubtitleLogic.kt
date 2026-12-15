@@ -6,6 +6,9 @@ import kotlin.math.abs
 /** Parsed shape of a subtitle file: how many cues and where the last one ends. */
 data class CueTable(val cueCount: Int, val lastEndMs: Long)
 
+/** One subtitle cue used for the Fix-subs preview. */
+data class Cue(val startMs: Long, val endMs: Long, val text: String)
+
 data class SubtitleVerdict(
   val state: SubtitleState,
   val driftSeconds: Int = 0,
@@ -109,6 +112,90 @@ object SubtitleLogic {
     if (count == 0) return null
     return CueTable(cueCount = count, lastEndMs = lastEnd)
   }
+
+  /**
+   * Parses the first [limit] cues for the Fix-subs preview. Supports SRT,
+   * WebVTT and ASS/SSA. Blank/malformed blocks are skipped.
+   */
+  fun parseCues(ext: String, text: String, limit: Int = 3): List<Cue> {
+    val out = ArrayList<Cue>()
+    val isAss = ext == "ass" || ext == "ssa"
+    if (isAss) {
+      for (raw in text.lineSequence()) {
+        val line = raw.trim()
+        if (!line.startsWith("Dialogue:")) continue
+        val parts = line.substringAfter("Dialogue:").split(",")
+        if (parts.size < 4) continue
+        val start = parseAssTime(parts[1].trim()) ?: continue
+        val end = parseAssTime(parts[2].trim()) ?: continue
+        val body = parts.drop(3).joinToString(",").replace(Regex("\\{[^}]*\\}"), "").replace("\\N", " ").replace("\\n", " ")
+        out.add(Cue(start, end, body.trim()))
+        if (out.size >= limit) break
+      }
+      return out
+    }
+    val blocks = text.replace("\r\n", "\n").split(Regex("\\n\\s*\\n"))
+    for (block in blocks) {
+      val lines = block.trim().lines().filter { it.isNotBlank() }
+      val timeIndex = lines.indexOfFirst { it.contains("-->") }
+      if (timeIndex < 0) continue
+      val matches = TIMESTAMP.findAll(lines[timeIndex]).toList()
+      if (matches.size < 2) continue
+      val start = parseTimestamp(matches[0]) ?: continue
+      val end = parseTimestamp(matches[1]) ?: continue
+      val body = lines.drop(timeIndex + 1).joinToString(" ")
+      if (body.isNotBlank()) out.add(Cue(start, end, body.trim()))
+      if (out.size >= limit) break
+    }
+    return out
+  }
+
+  /**
+   * Shifts every SRT/VTT/ASS timestamp in [text] by [offsetMs] (negative = earlier),
+   * clamping at zero. Returns the original text when no timestamp is found.
+   */
+  fun shiftSubtitleText(ext: String, text: String, offsetMs: Long): String {
+    if (offsetMs == 0L) return text
+    val isAss = ext == "ass" || ext == "ssa"
+    if (isAss) {
+      return text.lineSequence().joinToString("\n") { raw ->
+        if (!raw.startsWith("Dialogue:")) return@joinToString raw
+        val parts = raw.split(",")
+        if (parts.size < 4) return@joinToString raw
+        val start = shiftAssTime(parts[1], offsetMs) ?: return@joinToString raw
+        val end = shiftAssTime(parts[2], offsetMs) ?: return@joinToString raw
+        val rest = parts.drop(3).joinToString(",")
+        "${parts[0]},$start,$end,$rest"
+      }
+    }
+    return TIMESTAMP.replace(text) { m ->
+      val ms = parseTimestamp(m) ?: return@replace m.value
+      formatTimestamp((ms + offsetMs).coerceAtLeast(0L), vtt = m.value.contains('.'))
+    }
+  }
+
+  private fun shiftAssTime(raw: String, offsetMs: Long): String? {
+    val t = parseAssTime(raw.trim()) ?: return null
+    val ms = (t + offsetMs).coerceAtLeast(0L)
+    val h = ms / 3_600_000
+    val m = (ms / 60_000) % 60
+    val s = (ms / 1_000) % 60
+    val cs = (ms % 1_000) / 10
+    return String.format(java.util.Locale.US, "%d:%02d:%02d.%02d", h, m, s, cs)
+  }
+
+  private fun formatTimestamp(ms: Long, vtt: Boolean): String {
+    val h = ms / 3_600_000
+    val m = (ms / 60_000) % 60
+    val s = (ms / 1_000) % 60
+    val frac = ms % 1_000
+    val sep = if (vtt) '.' else ','
+    return String.format(java.util.Locale.US, "%02d:%02d:%02d%s%03d", h, m, s, sep, frac)
+  }
+
+  /** Output name for "Apply as copy": <video stem>.synced.srt, original untouched. */
+  fun syncedName(videoFileName: String): String =
+    videoFileName.substringBeforeLast('.', videoFileName).trim() + ".synced.srt"
 
   private fun parseTimestamp(m: MatchResult): Long? {
     val h = m.groupValues[1].toLong()

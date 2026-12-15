@@ -2,6 +2,9 @@ package com.demongroker.stash.data
 
 import android.content.Context
 import com.demongroker.stash.ScanService
+import com.demongroker.stash.sub.Cue
+import com.demongroker.stash.sub.SubtitleLogic
+import com.demongroker.stash.sub.SubtitleProbe
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -28,7 +31,10 @@ object StashState {
   var freeBytes by mutableStateOf(0L)
   var heatC by mutableStateOf(0)
   var batteryPct by mutableStateOf(0)
+  var statsLoaded by mutableStateOf(false)
   var message by mutableStateOf<String?>(null)
+  /** External subtitle files found by the last SAF scan: (name, uri). */
+  var subFiles by mutableStateOf<List<Pair<String, String>>>(emptyList())
 
   private val mutex = Mutex()
 
@@ -51,6 +57,30 @@ object StashState {
     get() = titles.count { it.isClip }
 
   fun find(id: String): StashTitle? = titles.firstOrNull { it.id == id }
+
+  /** Video file name from the stored path (last segment). */
+  fun videoFileName(title: StashTitle): String = title.path.substringAfterLast('/')
+
+  /**
+   * Every external subtitle whose normalised stem matches this video's file name
+   * (3 Idiots has six variants on the phone). Empty until the SAF scan ran.
+   */
+  fun candidatesFor(title: StashTitle): List<Pair<String, String>> {
+    val target = SubtitleLogic.normalizeStem(videoFileName(title))
+    if (target.isEmpty()) return emptyList()
+    return subFiles
+      .filter { (name, _) ->
+        val ext = SubtitleLogic.extensionOf(name)
+        (ext == "srt" || ext == "vtt") && SubtitleLogic.normalizeStem(name) == target
+      }
+      .sortedWith(compareBy({ !it.first.lowercase().contains(".en") }, { it.first.lowercase() }))
+  }
+
+  /** Parses the first cues of a subtitle URI via SubtitleProbe.readText. */
+  suspend fun previewCues(context: Context, name: String, uri: String): List<Cue> = withContext(Dispatchers.IO) {
+    val text = SubtitleProbe.readText(context, Uri.parse(uri)) ?: return@withContext emptyList()
+    SubtitleLogic.parseCues(SubtitleLogic.extensionOf(name), text, 3)
+  }
 
   /** Loads the last Room scan so the UI is populated before the fresh scan ends. */
   suspend fun loadCached(context: Context) = withContext(Dispatchers.IO) {
@@ -79,6 +109,7 @@ object StashState {
           titles = result.titles
           safScanned = result.safScanned
           subtitleFiles = result.subtitleFiles
+          subFiles = result.subFiles
           scanned = true
           message = null
         }
@@ -100,7 +131,7 @@ object StashState {
         Intent.FLAG_GRANT_READ_URI_PERMISSION,
       )
     }
-    SafStore.setTree(context, uri)
+    SafStore.addTree(context, uri)
     runCatching { ScanService.start(context) }
   }
 
@@ -121,6 +152,7 @@ object StashState {
       freeBytes = free
       batteryPct = pct
       heatC = heat
+      statsLoaded = true
     }
   }
 

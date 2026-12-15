@@ -147,7 +147,7 @@ fun LibraryScreen(
           modifier = Modifier.weight(1f),
         )
         TextButton(onClick = { treeLauncher.launch(null) }) {
-          Text("Grant folder access")
+          Text("Add folder")
         }
       }
     } else {
@@ -168,7 +168,7 @@ fun LibraryScreen(
           modifier = Modifier.weight(1f),
         )
         TextButton(onClick = { treeLauncher.launch(null) }) {
-          Text("Change folder")
+          Text("Add folder")
         }
       }
     }

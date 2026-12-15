@@ -94,4 +94,57 @@ class SubtitleLogicTest {
     assertEquals(SubtitleState.MISMATCH, empty.state)
     assertTrue(empty.detail.contains("no readable cues"))
   }
+
+  @Test
+  fun parseCuesReadsFirstThreeSrtCuesAndSkipsVttHeader() {
+    val srt = """1
+00:00:01,000 --> 00:00:03,500
+First line
+
+2
+00:00:04,000 --> 00:00:06,000
+Second line
+continued
+
+3
+00:00:07,000 --> 00:00:08,000
+Third
+
+4
+00:00:09,000 --> 00:00:10,000
+Fourth
+""".trimIndent()
+    val cues = SubtitleLogic.parseCues("srt", srt, 3)
+    assertEquals(3, cues.size)
+    assertEquals(1_000L, cues[0].startMs)
+    assertEquals("First line", cues[0].text)
+    assertEquals("Second line continued", cues[1].text)
+    assertEquals("Third", cues[2].text)
+
+    val vtt = "WEBVTT\n\n00:01.000 --> 00:02.500\nHello\n"
+    val vcues = SubtitleLogic.parseCues("vtt", vtt, 3)
+    assertEquals(1, vcues.size)
+    assertEquals(1_000L, vcues[0].startMs)
+    assertEquals(2_500L, vcues[0].endMs)
+  }
+
+  @Test
+  fun shiftSubtitleTextMovesTimestampsAndClampsAtZero() {
+    val srt = "1\n00:00:01,000 --> 00:00:03,500\nHi\n"
+    val plus = SubtitleLogic.shiftSubtitleText("srt", srt, 1_500L)
+    assertTrue(plus.contains("00:00:02,500 --> 00:00:05,000"))
+    val minus = SubtitleLogic.shiftSubtitleText("srt", srt, -2_000L)
+    assertTrue(minus.contains("00:00:00,000 --> 00:00:01,500"))
+
+    val vtt = "00:01.000 --> 00:02.000\nHi"
+    val vplus = SubtitleLogic.shiftSubtitleText("vtt", vtt, 500L)
+    assertTrue(vplus.contains("00:01.500 --> 00:02.500"))
+    assertEquals(srt, SubtitleLogic.shiftSubtitleText("srt", srt, 0L))
+  }
+
+  @Test
+  fun syncedNameKeepsStemAndNeverOverwritesOriginal() {
+    assertEquals("3 Idiots (2009).synced.srt", SubtitleLogic.syncedName("3 Idiots (2009).mkv"))
+    assertTrue(SubtitleLogic.syncedName("film.mkv") != "film.mkv")
+  }
 }

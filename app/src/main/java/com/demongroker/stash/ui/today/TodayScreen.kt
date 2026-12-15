@@ -14,17 +14,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.demongroker.stash.util.ReportCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -45,9 +53,24 @@ import com.demongroker.stash.util.HeatState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(onOpenFilter: (String) -> Unit) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   Scaffold(
     topBar = {
-      TopAppBar(title = { Text("Stash", style = MaterialTheme.typography.displaySmall) })
+      TopAppBar(
+        title = { Text("Stash", style = MaterialTheme.typography.displaySmall) },
+        actions = {
+          IconButton(
+            onClick = {
+              scope.launch {
+                val appCtx = context.applicationContext
+                val file = withContext(Dispatchers.IO) { runCatching { ReportCard.generate(appCtx) }.getOrNull() }
+                if (file != null) ReportCard.share(appCtx, file)
+              }
+            },
+          ) { Icon(Icons.Default.Share, contentDescription = "Share report card") }
+        },
+      )
     },
   ) { padding ->
     Column(
@@ -95,7 +118,7 @@ fun TodayScreen(onOpenFilter: (String) -> Unit) {
 @Composable
 private fun StorageRing() {
   val used = Format.usedFraction(StashState.totalBytes, StashState.freeBytes)
-  val percent = "${(used * 100).toInt()}% used"
+  val percent = if (StashState.statsLoaded) "${(used * 100).toInt()}% used" else "Loading…"
   Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Canvas(
       modifier = Modifier
@@ -131,12 +154,12 @@ private fun StorageRing() {
         fontWeight = FontWeight.SemiBold,
       )
       Text(
-        text = "${Format.bytes(StashState.freeBytes)} free",
+        text = if (StashState.statsLoaded) "${Format.bytes(StashState.freeBytes)} free" else "Reading storage…",
         style = MaterialTheme.typography.bodyLarge,
         color = Palette.TextSecondary,
       )
       Text(
-        text = "of ${Format.bytes(StashState.totalBytes)}",
+        text = if (StashState.statsLoaded) "of ${Format.bytes(StashState.totalBytes)}" else "",
         style = MaterialTheme.typography.bodyLarge,
         color = Palette.TextTertiary,
       )
@@ -166,7 +189,7 @@ private fun HeatAndBatteryPill() {
         Icon(Icons.Default.Warning, null, tint = heatColor, modifier = Modifier.size(16.dp))
       }
       Text(
-        text = "${StashState.heatC} °C · Battery ${StashState.batteryPct}%",
+        text = if (StashState.statsLoaded) "${StashState.heatC} °C · Battery ${StashState.batteryPct}%" else "Reading temperature…",
         style = MaterialTheme.typography.labelMedium,
         color = heatColor,
       )

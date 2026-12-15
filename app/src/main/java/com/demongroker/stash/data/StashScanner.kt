@@ -17,6 +17,8 @@ data class ScanResult(
   val titles: List<StashTitle>,
   val safScanned: Boolean,
   val subtitleFiles: Int,
+  /** (name, uri) of every external subtitle file found across the granted trees. */
+  val subFiles: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -34,12 +36,11 @@ object StashScanner {
   private val YEAR = Regex("""\((19|20)\d{2}\)""")
 
   suspend fun scan(context: Context): ScanResult = withContext(Dispatchers.IO) {
-    val tree = SafStore.tree(context)
-    val subtitles: List<Pair<String, Uri>> =
-      if (tree != null) collectSubtitles(context, tree) else emptyList()
+    val trees = SafStore.trees(context)
+    val subtitles: List<Pair<String, Uri>> = trees.flatMap { collectSubtitles(context, it) }.distinctBy { it.second }
     val subNames = subtitles.map { it.first }
     val subUris = subtitles.toMap()
-    val safScanned = tree != null
+    val safScanned = trees.isNotEmpty()
 
     val nowSec = System.currentTimeMillis() / 1000
     val out = ArrayList<StashTitle>()
@@ -130,7 +131,12 @@ object StashScanner {
     val entities = out.mapIndexed { index, t -> t.toEntity(uriById[t.id], t.detail) }
     db.dao().clear()
     db.dao().insertAll(entities)
-    ScanResult(titles = out, safScanned = safScanned, subtitleFiles = subtitles.size)
+    ScanResult(
+      titles = out,
+      safScanned = safScanned,
+      subtitleFiles = subtitles.size,
+      subFiles = subtitles.map { it.first to it.second.toString() },
+    )
   }
 
   private fun buildTracks(verdict: SubtitleVerdict, embedded: Int): List<SubtitleTrack> = buildList {

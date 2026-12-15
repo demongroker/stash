@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 — M2: subtitle verdict detail, Fix subs sheet, multi-tree, report card
+
+- Detail sheet shows the explicit subtitle verdict line (state + detail from
+  `SubtitleLogic`, never asserting MISSING without a scan).
+- Fix subs sheet: matching external `.srt`/`.vtt` candidates for the film,
+  preview of the first three cues, ±10 s nudge slider (0.05 s step, snapped to
+  0.5 s), "Apply as copy" writes `<video stem>.synced.srt` next to the video in
+  the granted SAF tree (original untouched), undo snackbar deletes the copy and
+  rescans. Selection + nudge are rememberSaveable and survive rotation.
+- Multi-tree support: `SafStore` keeps a set of granted trees; Library button
+  is now "Add folder"; the scanner aggregates subtitles from every tree.
+- Report card PNG (1080×1350) via Today share icon: storage ring, subtitle
+  health counts, top 5 heavy offenders; shared with the system share sheet
+  through FileProvider (cache path only, no INTERNET permission).
+- Cold-start nit: stats (storage / heat / battery) render a loading state
+  instead of zeros until `readDeviceStats` lands.
+- Play in Vela / Compress / Detail Share remain labelled "arrives in a later
+  stage".
+
 ## 0.2.7 — count image-based subtitles (PGS / VobSub)
 
 - `SubtitleProbe.classify` now counts PGS and VobSub tracks (`application/pgs`,

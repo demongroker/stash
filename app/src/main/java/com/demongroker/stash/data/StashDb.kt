@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Dao
 import androidx.room.Database
@@ -73,15 +74,37 @@ abstract class StashDb : RoomDatabase() {
 
 private val Context.stashPreferences by preferencesDataStore(name = "stash_prefs")
 
-/** Persists the user-granted SAF tree URI (rooted at /storage/emulated/0). */
+/** Persists the user-granted SAF tree URIs (Add folder keeps several trees). */
 object SafStore {
   private val TREE_KEY = stringPreferencesKey("subtitle_tree_uri")
+  private val TREES_KEY = stringSetPreferencesKey("subtitle_tree_uris")
 
-  suspend fun tree(context: Context): Uri? =
-    context.stashPreferences.data.first()[TREE_KEY]?.let { Uri.parse(it) }
+  suspend fun trees(context: Context): List<Uri> {
+    val prefs = context.stashPreferences.data.first()
+    val set = prefs[TREES_KEY].orEmpty().ifEmpty {
+      prefs[TREE_KEY]?.let { setOf(it) }.orEmpty()
+    }
+    return set.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+  }
+
+  suspend fun tree(context: Context): Uri? = trees(context).firstOrNull()
 
   suspend fun setTree(context: Context, uri: Uri) {
-    context.stashPreferences.edit { it[TREE_KEY] = uri.toString() }
+    context.stashPreferences.edit {
+      it[TREES_KEY] = setOf(uri.toString())
+      it[TREE_KEY] = uri.toString()
+    }
+  }
+
+  /** Add folder: keeps existing grants and adds this tree (deduped). Returns all trees. */
+  suspend fun addTree(context: Context, uri: Uri): List<Uri> {
+    val existing = trees(context).map { it.toString() }.toMutableSet()
+    existing.add(uri.toString())
+    context.stashPreferences.edit {
+      it[TREES_KEY] = existing
+      it[TREE_KEY] = existing.first()
+    }
+    return existing.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
   }
 }
 
