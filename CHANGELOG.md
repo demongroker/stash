@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6 — embedded subtitle tracks via Media3 extractors
+
+- SubtitleProbe now uses Media3 `MatroskaExtractor` / `Mp4Extractor` (media3 1.8.0) to
+  enumerate tracks; the platform MediaExtractor hid MKV subtitle streams, so films
+  like Memories of Murder (7 subrip tracks) read "no subs". Platform extractor kept
+  as fallback; MIME classification extracted into pure `classify()` with unit tests.
+
 ## 0.2.5 — zero subtitle files in the granted tree is NOT_SCANNED, never MISSING
 
 - `SubtitleLogic.verdict(...)` takes `subtitleFiles`; when the SAF scan ran but the

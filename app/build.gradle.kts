@@ -14,8 +14,8 @@ android {
     applicationId = "com.demongroker.stash"
     minSdk = 29
     targetSdk = 36
-    versionCode = 7
-    versionName = "0.2.5"
+    versionCode = 8
+    versionName = "0.2.6"
 
     vectorDrawables {
       useSupportLibrary = true
@@ -93,6 +93,8 @@ dependencies {
   ksp(libs.androidx.room.compiler)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.documentfile)
+  implementation(libs.androidx.media3.extractor)
+  implementation(libs.androidx.media3.datasource)
 
   debugImplementation(libs.androidx.compose.ui.tooling)
   testImplementation(libs.junit)

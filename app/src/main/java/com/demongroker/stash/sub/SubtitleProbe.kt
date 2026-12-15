@@ -4,9 +4,21 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
-import java.io.FileDescriptor
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.Metadata
+import androidx.media3.datasource.ContentDataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.extractor.DefaultExtractorInput
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.PositionHolder
+import androidx.media3.extractor.SeekMap
+import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mp4.Mp4Extractor
 
-/** One embedded subtitle track plus the video codec string, read via platform MediaExtractor. */
+/** One embedded subtitle track plus the video codec string, read via Media3 extractors. */
 data class EmbeddedInfo(
   val subtitleTracks: Int,
   val videoCodec: String,
@@ -15,12 +27,138 @@ data class EmbeddedInfo(
 /**
  * Reads embedded tracks straight from a MediaStore content URI. No extra
  * permission is needed beyond READ_MEDIA_VIDEO because the URI is ours to read.
+ *
+ * The platform MediaExtractor on this device only reports video/audio tracks for
+ * MKV, so subtitle streams (text/*, subrip, ssa, ttml, vtt) were invisible.
+ * Media3's MatroskaExtractor / Mp4Extractor enumerate them properly; the platform
+ * extractor stays as a fallback if Media3 cannot open the file.
  */
 object SubtitleProbe {
+  private val SUBTITLE_MIMES = listOf(
+    "application/x-subrip",
+    "application/ttml+xml",
+    "application/x-ass",
+    "application/x-ssa",
+    "text/vtt",
+    "text/x-ssa",
+  )
+
   fun probe(context: Context, uri: Uri): EmbeddedInfo {
-    val extractor = MediaExtractor()
+    val media3 = runCatching { probeWithMedia3(context, uri) }.getOrNull()
+    if (media3 != null && (media3.subtitleTracks > 0 || media3.videoCodec.isNotEmpty())) return media3
+    val fallback = runCatching { probeWithPlatform(context, uri) }.getOrNull()
+    return fallback ?: EmbeddedInfo(0, "")
+  }
+
+  /** Pure classifier so the MIME rules are unit-testable on the JVM. */
+  fun classify(mimes: List<String>): EmbeddedInfo {
     var subs = 0
     var codec = ""
+    for (mime in mimes) {
+      val m = mime.lowercase()
+      if (isSubtitleMime(m)) {
+        subs++
+      } else if (m.startsWith("video/") && codec.isEmpty()) {
+        codec = videoCodecName(m)
+      }
+    }
+    return EmbeddedInfo(subtitleTracks = subs, videoCodec = codec)
+  }
+
+  private fun isSubtitleMime(m: String): Boolean =
+    m.startsWith("text/") ||
+      m.contains("subrip") || m.contains("ssa") || m.contains("ttml") ||
+      m.contains("vtt") || m.contains("subtitle") ||
+      SUBTITLE_MIMES.any { m.contains(it) }
+
+  private fun videoCodecName(m: String): String = when (m) {
+    "video/avc" -> "H.264"
+    "video/hevc" -> "HEVC"
+    "video/x-vnd.on2.vp9" -> "VP9"
+    "video/av01" -> "AV1"
+    "video/mp4v-es" -> "MPEG-4"
+    else -> m.removePrefix("video/").uppercase()
+  }
+
+  private fun probeWithMedia3(context: Context, uri: Uri): EmbeddedInfo {
+    val name = (uri.lastPathSegment ?: "").lowercase()
+    val factories: List<() -> Extractor> = when {
+      name.endsWith(".mkv") || name.endsWith(".webm") -> listOf({ MatroskaExtractor() }, { Mp4Extractor() })
+      else -> listOf({ Mp4Extractor() }, { MatroskaExtractor() })
+    }
+    for (factory in factories) {
+      val collector = TrackCollector()
+      val dataSource = ContentDataSource(context, uri)
+      try {
+        dataSource.open(DataSpec(uri))
+        val length = dataSource.length
+        val extractor = factory()
+        val input = DefaultExtractorInput(
+          dataSource,
+          0L,
+          if (length > 0) length else C.LENGTH_UNSET.toLong(),
+        )
+        extractor.init(collector)
+        val positionHolder = PositionHolder()
+        var iterations = 0
+        while (iterations < 50_000) {
+          iterations++
+          val result = extractor.read(input, positionHolder)
+          if (result == Extractor.RESULT_END_OF_INPUT) break
+          positionHolder.position = input.position
+          // 32 MB is plenty to discover every track's format; stop reading payload.
+          if (input.position > 32L * 1024L * 1024L) break
+        }
+      } catch (_: Throwable) {
+        // wrong container or unreadable: try the next extractor
+      } finally {
+        runCatching { dataSource.close() }
+      }
+      if (collector.mimes.isNotEmpty()) return classify(collector.mimes)
+    }
+    return EmbeddedInfo(0, "")
+  }
+
+  private class TrackCollector : ExtractorOutput {
+    val mimes = ArrayList<String>()
+    private val outputs = HashMap<Int, TrackOutput>()
+
+    override fun track(id: Int, type: Int): TrackOutput =
+      outputs.getOrPut(id) {
+        object : TrackOutput {
+          override fun format(format: Format) {
+            format.sampleMimeType?.let { mimes.add(it) }
+          }
+
+          override fun sampleData(
+            input: TrackOutput.DataReader,
+            length: Int,
+            allowFormatAdjustment: Boolean,
+            sampleDataPart: Int,
+            sampleTimestampUs: Long,
+          ): Int = input.skip(length)
+
+          override fun sampleMetadata(
+            timeUs: Long,
+            format: Format?,
+            metadata: Metadata,
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+          ) {}
+
+          override fun durationUs(durationUs: Long) {}
+        }
+      }
+
+    override fun endTracks() {}
+
+    override fun seekMap(seekMap: SeekMap) {}
+  }
+
+  private fun probeWithPlatform(context: Context, uri: Uri): EmbeddedInfo {
+    val extractor = MediaExtractor()
+    val mimes = ArrayList<String>()
     try {
       context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
         extractor.setDataSource(pfd.fileDescriptor)
@@ -30,21 +168,7 @@ object SubtitleProbe {
           } catch (_: Throwable) {
             ""
           }
-          val m = mime.lowercase()
-          if (m.startsWith("text/") || m.contains("subrip") || m.contains("ssa") ||
-            m.contains("ttml") || m.contains("vtt") || m.contains("subtitle")
-          ) {
-            subs++
-          } else if (m.startsWith("video/") && codec.isEmpty()) {
-            codec = when (m) {
-              "video/avc" -> "H.264"
-              "video/hevc" -> "HEVC"
-              "video/x-vnd.on2.vp9" -> "VP9"
-              "video/av1" -> "AV1"
-              "video/mp4v-es" -> "MPEG-4"
-              else -> m.removePrefix("video/").uppercase()
-            }
-          }
+          if (mime.isNotEmpty()) mimes.add(mime)
         }
       }
     } catch (_: Throwable) {
@@ -52,7 +176,7 @@ object SubtitleProbe {
     } finally {
       runCatching { extractor.release() }
     }
-    return EmbeddedInfo(subtitleTracks = subs, videoCodec = codec)
+    return classify(mimes)
   }
 
   /** Reads a subtitle text file through its (SAF or content) URI, capped at 400 KB. */
