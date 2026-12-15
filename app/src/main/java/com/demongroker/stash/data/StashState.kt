@@ -1,0 +1,133 @@
+package com.demongroker.stash.data
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** App-wide library state observed by the Compose screens. */
+object StashState {
+  var titles by mutableStateOf<List<StashTitle>>(emptyList())
+  var scanned by mutableStateOf(false)
+  var scanning by mutableStateOf(false)
+  var safScanned by mutableStateOf(false)
+  var subtitleFiles by mutableStateOf(0)
+  var totalBytes by mutableStateOf(0L)
+  var freeBytes by mutableStateOf(0L)
+  var heatC by mutableStateOf(0)
+  var batteryPct by mutableStateOf(0)
+  var message by mutableStateOf<String?>(null)
+
+  private val mutex = Mutex()
+
+  val needsSubtitles: Int
+    get() = titles.count { !it.isClip && it.subtitleState == SubtitleState.MISSING }
+
+  val notScanned: Int
+    get() = titles.count { !it.isClip && it.subtitleState == SubtitleState.NOT_SCANNED }
+
+  val heavyFiles: Int
+    get() = titles.count { it.bitrateKbps >= 3000 }
+
+  val newSinceYesterday: Int
+    get() = titles.count { it.addedDaysAgo == 0 }
+
+  val films: Int
+    get() = titles.count { !it.isClip }
+
+  val clips: Int
+    get() = titles.count { it.isClip }
+
+  fun find(id: String): StashTitle? = titles.firstOrNull { it.id == id }
+
+  /** Loads the last Room scan so the UI is populated before the fresh scan ends. */
+  suspend fun loadCached(context: Context) = withContext(Dispatchers.IO) {
+    runCatching {
+      val rows = StashDb.get(context).dao().all()
+      if (rows.isNotEmpty()) {
+        titles = rows.map { it.toStashTitle() }
+        scanned = true
+        safScanned = SafStore.tree(context) != null
+      }
+    }
+  }
+
+  /** Full rescan: MediaStore videos + embedded probe + SAF subtitle walk + Room persist. */
+  suspend fun refresh(context: Context) {
+    if (!mutex.tryLock()) return
+    scanning = true
+    try {
+      withContext(Dispatchers.IO) {
+        val result = StashScanner.scan(context)
+        readDeviceStats(context)
+        withContext(Dispatchers.Main) {
+          titles = result.titles
+          safScanned = result.safScanned
+          subtitleFiles = result.subtitleFiles
+          scanned = true
+          message = null
+        }
+      }
+    } catch (e: Throwable) {
+      withContext(Dispatchers.Main) { message = "Scan failed: ${e.message}" }
+    } finally {
+      scanning = false
+      mutex.unlock()
+    }
+  }
+
+  /** Stores the SAF grant (rooted at /storage/emulated/0) and rescans. */
+  suspend fun setSafTree(context: Context, uri: Uri) {
+    val resolver = context.contentResolver
+    runCatching {
+      resolver.takePersistableUriPermission(
+        uri,
+        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+      )
+    }
+    SafStore.setTree(context, uri)
+    refresh(context)
+  }
+
+  suspend fun readDeviceStats(context: Context) = withContext(Dispatchers.IO) {
+    runCatching {
+      val stat = StatFs(Environment.getExternalStorageDirectory().absolutePath)
+      totalBytes = stat.totalBytes
+      freeBytes = stat.availableBytes
+    }
+    runCatching {
+      val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+      batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+    }
+    heatC = readHeat(context)
+  }
+
+  private fun readHeat(context: Context): Int {
+    var maxC = -1
+    runCatching {
+      File("/sys/class/thermal").listFiles()?.forEach { zone ->
+        val text = runCatching { File(zone, "temp").takeIf { it.canRead() }?.readText()?.trim() }.getOrNull()
+          ?: return@forEach
+        val raw = text.toIntOrNull() ?: return@forEach
+        val c = if (raw > 1000) raw / 1000 else raw
+        if (c in 1..120) maxC = maxOf(maxC, c)
+      }
+    }
+    if (maxC > 0) return maxC
+    // Fallback: battery temperature (tenths of a degree C).
+    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val tenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+    return if (tenths > 0) tenths / 10 else 0
+  }
+}

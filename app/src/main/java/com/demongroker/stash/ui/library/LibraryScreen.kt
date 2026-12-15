@@ -1,6 +1,8 @@
 package com.demongroker.stash.ui.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,8 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import com.demongroker.stash.data.FakeData
+import com.demongroker.stash.data.StashState
 import com.demongroker.stash.data.LibraryFilter
 import com.demongroker.stash.data.StashTitle
 import com.demongroker.stash.ui.components.PosterArt
@@ -54,7 +64,15 @@ fun LibraryScreen(
 ) {
   var query by rememberSaveable { mutableStateOf("") }
   var filter by rememberSaveable { mutableStateOf(initialFilter) }
-  val filtered = LibraryFilter.apply(FakeData.titles, filter, query)
+  var selected by remember { mutableStateOf(setOf<String>()) }
+  var note by remember { mutableStateOf<String?>(null) }
+  val titles = StashState.titles.ifEmpty { if (StashState.scanned) emptyList() else FakeData.titles }
+  val filtered = LibraryFilter.apply(titles, filter, query)
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    if (uri != null) scope.launch { StashState.setSafTree(context.applicationContext, uri) }
+  }
 
   Column(modifier = Modifier.fillMaxSize()) {
     OutlinedTextField(
@@ -97,6 +115,66 @@ fun LibraryScreen(
           ),
       )
     }
+    if (!StashState.safScanned) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "External subs: not scanned",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { treeLauncher.launch(null) }) {
+          Text("Grant folder access")
+        }
+      }
+    } else {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "External subs scanned: ${StashState.subtitleFiles} files",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { treeLauncher.launch(null) }) {
+          Text("Change folder")
+        }
+      }
+    }
+    if (selected.isNotEmpty()) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "${selected.size} selected",
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { note = "Share (${selected.size}) arrives in a later stage" }) { Text("Share") }
+        TextButton(onClick = { note = "Compress (${selected.size}) arrives in M4" }) { Text("Compress") }
+        TextButton(onClick = { selected = emptySet(); note = null }) { Text("Clear") }
+      }
+    }
+    note?.let { line ->
+      Text(
+        text = line,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+      )
+    }
     if (filtered.isEmpty()) {
       EmptyLibrary(onShowAll = { filter = LibraryFilter.ALL; query = "" })
     } else {
@@ -110,7 +188,16 @@ fun LibraryScreen(
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           items(filtered, key = { it.id }) { title ->
-            PosterTile(title = title, onClick = { onOpenTitle(title.id) })
+            PosterTile(
+              title = title,
+              selected = title.id in selected,
+              onClick = {
+                if (selected.isEmpty()) onOpenTitle(title.id) else selected = selected - title.id
+              },
+              onLongClick = {
+                selected = if (title.id in selected) selected - title.id else selected + title.id
+              },
+            )
           }
         }
       }
@@ -118,13 +205,20 @@ fun LibraryScreen(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PosterTile(title: StashTitle, onClick: () -> Unit) {
+private fun PosterTile(
+  title: StashTitle,
+  selected: Boolean,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit,
+) {
   Box(
     modifier = Modifier
       .aspectRatio(2f / 3f)
       .clip(RoundedCornerShape(16.dp))
-      .clickable(onClick = onClick),
+      .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+      .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.Transparent),
   ) {
     PosterArt(title = title, modifier = Modifier.matchParentSize(), cornerRadius = 16.dp)
     SubtitleBadge(

@@ -52,6 +52,8 @@ fun SubtitleBadge(state: SubtitleState, driftSeconds: Int, modifier: Modifier = 
     SubtitleState.OK -> "✓" to Palette.Mint
     SubtitleState.DRIFT -> "⚠ ${driftSeconds}s" to Palette.Warn
     SubtitleState.MISSING -> "no subs" to Palette.Warn
+    SubtitleState.NOT_SCANNED -> "subs: not scanned" to Palette.TextTertiary
+    SubtitleState.MISMATCH -> "⚠ mismatch" to Palette.ErrorRed
   }
   Text(
     text = label,

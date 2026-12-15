@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demongroker.stash.data.FakeData
+import com.demongroker.stash.data.StashState
 import com.demongroker.stash.data.StashTitle
 import com.demongroker.stash.data.SubtitleState
 import com.demongroker.stash.ui.components.PosterArt
@@ -46,7 +47,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(titleId: String, onBack: () -> Unit) {
-  val title = FakeData.findTitle(titleId)
+  val title = StashState.find(titleId) ?: FakeData.findTitle(titleId)
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val explain: (String) -> Unit = { action ->
@@ -126,7 +127,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
       if (title.tracks.isEmpty()) {
         Text(
-          text = "No subtitle tracks found for this file",
+          text = title.detail.ifEmpty { "No subtitle tracks found for this file" },
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

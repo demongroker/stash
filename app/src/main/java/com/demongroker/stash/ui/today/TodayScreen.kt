@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.demongroker.stash.data.FakeData
+import com.demongroker.stash.data.StashState
 import com.demongroker.stash.ui.theme.Palette
 import com.demongroker.stash.util.Format
 import com.demongroker.stash.util.HeatState
@@ -59,19 +60,32 @@ fun TodayScreen(onOpenFilter: (String) -> Unit) {
     ) {
       StorageRing()
       HeatAndBatteryPill()
+      // M1: a MISSING count is only meaningful once the SAF scan ran; unscanned
+      // films are reported separately, never counted as "needs subs".
+      val needs = StashState.needsSubtitles
+      val notScanned = StashState.notScanned
+      val heavy = StashState.heavyFiles
       ActionCard(
-        title = "Needs subtitles (${FakeData.needsSubtitlesCount})",
-        detail = "Films with no subtitle track at all",
+        title = if (notScanned > 0) {
+          "Needs subtitles ($needs) · $notScanned not scanned"
+        } else {
+          "Needs subtitles ($needs)"
+        },
+        detail = if (StashState.safScanned) {
+          "Films with no subtitle track at all"
+        } else {
+          "Grant folder access in Library to scan external subs"
+        },
         onClick = { onOpenFilter("nosubs") },
       )
       ActionCard(
-        title = "Heavy files (${FakeData.heavyFilesCount})",
-        detail = "One outlier at 5.5 Mbps, 4.5 GB",
+        title = "Heavy files ($heavy)",
+        detail = if (heavy == 0) "No files at 3 Mbps or higher" else "$heavy file${if (heavy > 1) "s" else ""} at 3 Mbps or higher",
         onClick = { onOpenFilter("heavy") },
       )
       ActionCard(
-        title = "New since yesterday (${FakeData.newSinceYesterdayCount})",
-        detail = "Clips that landed in Download",
+        title = "New since yesterday (${StashState.newSinceYesterday})",
+        detail = "Clips and films that landed in the last day",
         onClick = { onOpenFilter("new") },
       )
     }
@@ -80,7 +94,7 @@ fun TodayScreen(onOpenFilter: (String) -> Unit) {
 
 @Composable
 private fun StorageRing() {
-  val used = Format.usedFraction(FakeData.STORAGE_TOTAL_BYTES, FakeData.STORAGE_FREE_BYTES)
+  val used = Format.usedFraction(StashState.totalBytes, StashState.freeBytes)
   val percent = "${(used * 100).toInt()}% used"
   Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Canvas(
@@ -117,12 +131,12 @@ private fun StorageRing() {
         fontWeight = FontWeight.SemiBold,
       )
       Text(
-        text = "${Format.bytes(FakeData.STORAGE_FREE_BYTES)} free",
+        text = "${Format.bytes(StashState.freeBytes)} free",
         style = MaterialTheme.typography.bodyLarge,
         color = Palette.TextSecondary,
       )
       Text(
-        text = "of ${Format.bytes(FakeData.STORAGE_TOTAL_BYTES)}",
+        text = "of ${Format.bytes(StashState.totalBytes)}",
         style = MaterialTheme.typography.bodyLarge,
         color = Palette.TextTertiary,
       )
@@ -133,7 +147,7 @@ private fun StorageRing() {
 @Composable
 private fun HeatAndBatteryPill() {
   // Neutral below 70 °C, amber 70-74, red >=75 (spec). Only amber/red carry the warning icon.
-  val heatState = Format.heatState(FakeData.HEAT_CELSIUS)
+  val heatState = Format.heatState(StashState.heatC)
   val heatColor: Color = when (heatState) {
     HeatState.RED -> Palette.ErrorRed
     HeatState.AMBER -> Palette.Warn
@@ -152,7 +166,7 @@ private fun HeatAndBatteryPill() {
         Icon(Icons.Default.Warning, null, tint = heatColor, modifier = Modifier.size(16.dp))
       }
       Text(
-        text = "${FakeData.HEAT_CELSIUS} °C · Battery ${FakeData.BATTERY_PERCENT}%",
+        text = "${StashState.heatC} °C · Battery ${StashState.batteryPct}%",
         style = MaterialTheme.typography.labelMedium,
         color = heatColor,
       )

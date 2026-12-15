@@ -1,0 +1,176 @@
+package com.demongroker.stash.data
+
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile
+import com.demongroker.stash.sub.CueTable
+import com.demongroker.stash.sub.SubtitleLogic
+import com.demongroker.stash.sub.SubtitleProbe
+import com.demongroker.stash.sub.SubtitleVerdict
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+data class ScanResult(
+  val titles: List<StashTitle>,
+  val safScanned: Boolean,
+  val subtitleFiles: Int,
+)
+
+/**
+ * M1 index: MediaStore.Video (READ_MEDIA_VIDEO) filtered to the four roots,
+ * plus optional external subtitles walked through the user-granted SAF tree.
+ * External subtitle verdicts are only MISSING after a scan has actually run.
+ */
+object StashScanner {
+  private val VIDEO_ROOTS = listOf(
+    "movies/",
+    "download/0000/",
+    "download/1dmp/",
+    "download/videodroid/",
+  )
+  private const val MAX_SUBTITLE_DEPTH = 6
+  private val YEAR = Regex("""\((19|20)\d{2}\)""")
+
+  suspend fun scan(context: Context): ScanResult = withContext(Dispatchers.IO) {
+    val tree = SafStore.tree(context)
+    val subtitles: List<Pair<String, Uri>> =
+      if (tree != null) collectSubtitles(context, tree) else emptyList()
+    val subNames = subtitles.map { it.first }
+    val subUris = subtitles.toMap()
+    val safScanned = tree != null
+
+    val nowSec = System.currentTimeMillis() / 1000
+    val out = ArrayList<StashTitle>()
+    val uriById = HashMap<String, String>()
+
+    val projection = arrayOf(
+      MediaStore.Video.Media._ID,
+      MediaStore.Video.Media.DISPLAY_NAME,
+      MediaStore.Video.Media.SIZE,
+      MediaStore.Video.Media.DURATION,
+      MediaStore.Video.Media.WIDTH,
+      MediaStore.Video.Media.HEIGHT,
+      MediaStore.Video.Media.DATE_ADDED,
+      MediaStore.MediaColumns.RELATIVE_PATH,
+    )
+    context.contentResolver.query(
+      MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+      projection,
+      null,
+      null,
+      null,
+    )?.use { cursor ->
+      val iId = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+      val iName = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+      val iSize = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+      val iDur = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+      val iW = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+      val iH = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+      val iDate = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+      val iPath = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+      while (cursor.moveToNext()) {
+        val relPath = (cursor.getString(iPath) ?: "").lowercase()
+        if (VIDEO_ROOTS.none { relPath.startsWith(it) || relPath.startsWith("$it/") }) continue
+        val displayName = cursor.getString(iName) ?: continue
+        val id = cursor.getLong(iId)
+        val size = cursor.getLong(iSize)
+        if (size <= 0L) continue
+        val duration = cursor.getLong(iDur).coerceAtLeast(0L)
+        val dateAdded = cursor.getLong(iDate)
+        val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+        val safeName = safeFileName(displayName)
+        val embedded = SubtitleProbe.probe(context, uri)
+        val candidate = if (safScanned) SubtitleLogic.pickCandidate(displayName, subNames) else null
+        val cues: CueTable? = candidate?.let { name ->
+          subUris[name]?.let { u ->
+            SubtitleProbe.readText(context, u)?.let { text ->
+              SubtitleLogic.parseCueTable(SubtitleLogic.extensionOf(name), text)
+            }
+          }
+        }
+        val verdict = SubtitleLogic.verdict(
+          durationMs = duration,
+          embeddedTracks = embedded.subtitleTracks,
+          safScanned = safScanned,
+          externalName = candidate,
+          cues = cues,
+        )
+        val bitrateKbps = if (duration > 0) ((size * 8) / duration).toInt() else 0
+        val title = StashTitle(
+          id = "m$id-$safeName",
+          name = prettyName(displayName),
+          year = YEAR.find(displayName)?.value?.filter { it.isDigit() }?.toIntOrNull(),
+          isClip = !relPath.startsWith("movies/"),
+          sizeBytes = size,
+          durationMs = duration,
+          bitrateKbps = bitrateKbps,
+          width = cursor.getInt(iW),
+          height = cursor.getInt(iH),
+          vcodec = embedded.videoCodec.ifEmpty { "unknown" },
+          addedDaysAgo = ((nowSec - dateAdded) / 86400).toInt().coerceAtLeast(0),
+          subtitleState = verdict.state,
+          driftSeconds = verdict.driftSeconds,
+          tracks = buildTracks(verdict, embedded.subtitleTracks),
+          posterHue = abs(safeName.hashCode()) % 360,
+          path = relPath + displayName,
+          embeddedTracks = embedded.subtitleTracks,
+          externalSub = candidate,
+          detail = verdict.detail,
+        )
+        out.add(title)
+        uriById[title.id] = uri.toString()
+      }
+    }
+    out.sortWith(compareBy<StashTitle> { it.isClip }.thenBy { it.name.lowercase() })
+
+    val db = StashDb.get(context)
+    val entities = out.mapIndexed { index, t -> t.toEntity(uriById[t.id], t.detail) }
+    db.dao().clear()
+    db.dao().insertAll(entities)
+    ScanResult(titles = out, safScanned = safScanned, subtitleFiles = subtitles.size)
+  }
+
+  private fun buildTracks(verdict: SubtitleVerdict, embedded: Int): List<SubtitleTrack> = buildList {
+    if (verdict.state == SubtitleState.DRIFT || verdict.state == SubtitleState.MISMATCH) {
+      add(SubtitleTrack("ext", verdict.detail, verdict.state))
+    }
+    if (embedded > 0) {
+      add(SubtitleTrack("embedded", "$embedded embedded track${if (embedded > 1) "s" else ""}", SubtitleState.OK))
+    }
+  }
+
+  private suspend fun collectSubtitles(context: Context, treeUri: Uri): List<Pair<String, Uri>> {
+    val root = DocumentFile.fromTreeUri(context, treeUri) ?: return emptyList()
+    val found = ArrayList<Pair<String, Uri>>()
+    fun walk(dir: DocumentFile, depth: Int) {
+      if (depth > MAX_SUBTITLE_DEPTH) return
+      val children = try {
+        dir.listFiles()
+      } catch (_: Throwable) {
+        return
+      }
+      for (child in children) {
+        val name = child.name ?: continue
+        if (child.isDirectory) {
+          if (name.startsWith(".")) continue
+          walk(child, depth + 1)
+        } else if (child.isFile && SubtitleLogic.isSubtitleFile(name)) {
+          found.add(name to child.uri)
+        }
+      }
+    }
+    walk(root, 0)
+    return found
+  }
+
+  private fun safeFileName(name: String): String = name.replace(Regex("""[^A-Za-z0-9._-]"""), "_").take(60)
+
+  fun prettyName(fileName: String): String {
+    var s = fileName.substringBeforeLast('.', fileName)
+    s = s.replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim()
+    return s.ifEmpty { fileName }
+  }
+}

@@ -1,0 +1,141 @@
+package com.demongroker.stash.data
+
+import android.content.Context
+import android.net.Uri
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.first
+
+/** One scanned video file, as persisted by Room. */
+@Entity(tableName = "titles")
+data class TitleEntity(
+  @PrimaryKey val id: String,
+  val uri: String,
+  val path: String,
+  val name: String,
+  val year: Int?,
+  val isClip: Boolean,
+  val sizeBytes: Long,
+  val durationMs: Long,
+  val bitrateKbps: Int,
+  val width: Int,
+  val height: Int,
+  val vcodec: String,
+  val addedDaysAgo: Int,
+  val subtitleState: String,
+  val driftSeconds: Int,
+  val embeddedTracks: Int,
+  val externalSub: String?,
+  val detail: String,
+  val posterHue: Int,
+)
+
+@Dao
+interface TitleDao {
+  @Query("SELECT * FROM titles ORDER BY isClip ASC, name ASC")
+  suspend fun all(): List<TitleEntity>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertAll(items: List<TitleEntity>)
+
+  @Query("DELETE FROM titles")
+  suspend fun clear()
+}
+
+@Database(entities = [TitleEntity::class], version = 1, exportSchema = false)
+abstract class StashDb : RoomDatabase() {
+  abstract fun dao(): TitleDao
+
+  companion object {
+    @Volatile
+    private var instance: StashDb? = null
+
+    fun get(context: Context): StashDb =
+      instance ?: synchronized(this) {
+        instance ?: Room.databaseBuilder(
+          context.applicationContext,
+          StashDb::class.java,
+          "stash.db",
+        ).build().also { instance = it }
+      }
+  }
+}
+
+private val Context.stashPreferences by preferencesDataStore(name = "stash_prefs")
+
+/** Persists the user-granted SAF tree URI (rooted at /storage/emulated/0). */
+object SafStore {
+  private val TREE_KEY = stringPreferencesKey("subtitle_tree_uri")
+
+  suspend fun tree(context: Context): Uri? =
+    context.stashPreferences.data.first()[TREE_KEY]?.let { Uri.parse(it) }
+
+  suspend fun setTree(context: Context, uri: Uri) {
+    context.stashPreferences.edit { it[TREE_KEY] = uri.toString() }
+  }
+}
+
+fun TitleEntity.toStashTitle(): StashTitle {
+  val state = runCatching { SubtitleState.valueOf(subtitleState) }.getOrDefault(SubtitleState.NOT_SCANNED)
+  val tracks = buildList {
+    if (state == SubtitleState.DRIFT || state == SubtitleState.MISMATCH || (state == SubtitleState.OK && externalSub != null)) {
+      add(SubtitleTrack("ext", detail, state))
+    }
+    if (embeddedTracks > 0) {
+      add(SubtitleTrack("embedded", "$embeddedTracks embedded track${if (embeddedTracks > 1) "s" else ""}", SubtitleState.OK))
+    }
+  }
+  return StashTitle(
+    id = id,
+    name = name,
+    year = year,
+    isClip = isClip,
+    sizeBytes = sizeBytes,
+    durationMs = durationMs,
+    bitrateKbps = bitrateKbps,
+    width = width,
+    height = height,
+    vcodec = vcodec,
+    addedDaysAgo = addedDaysAgo,
+    subtitleState = state,
+    driftSeconds = driftSeconds,
+    tracks = tracks,
+    posterHue = posterHue,
+    path = path,
+    embeddedTracks = embeddedTracks,
+    externalSub = externalSub,
+    detail = detail,
+  )
+}
+
+fun StashTitle.toEntity(uri: String?, detail: String = ""): TitleEntity = TitleEntity(
+  id = id,
+  uri = uri ?: "",
+  path = path,
+  name = name,
+  year = year,
+  isClip = isClip,
+  sizeBytes = sizeBytes,
+  durationMs = durationMs,
+  bitrateKbps = bitrateKbps,
+  width = width,
+  height = height,
+  vcodec = vcodec,
+  addedDaysAgo = addedDaysAgo,
+  subtitleState = subtitleState.name,
+  driftSeconds = driftSeconds,
+  embeddedTracks = embeddedTracks,
+  externalSub = externalSub,
+  detail = detail,
+  posterHue = posterHue,
+)

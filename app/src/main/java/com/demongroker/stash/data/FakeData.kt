@@ -1,7 +1,7 @@
 package com.demongroker.stash.data
 
 /** Subtitle health verdict shown as the poster badge. */
-enum class SubtitleState { OK, DRIFT, MISSING }
+enum class SubtitleState { OK, DRIFT, MISSING, NOT_SCANNED, MISMATCH }
 
 data class SubtitleTrack(
   val language: String,
@@ -25,6 +25,14 @@ data class StashTitle(
   val driftSeconds: Int = 0,
   val tracks: List<SubtitleTrack> = emptyList(),
   val posterHue: Int,
+  /** Absolute path or MediaStore relative path (real index only). */
+  val path: String = "",
+  /** Embedded subtitle track count from MediaExtractor (real index only). */
+  val embeddedTracks: Int = 0,
+  /** Matched external subtitle file name, if any (SAF scan). */
+  val externalSub: String? = null,
+  /** One-line subtitle verdict detail for the Detail screen. */
+  val detail: String = "",
 )
 
 /**

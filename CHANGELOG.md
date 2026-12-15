@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 — M1 real index
+
+- Real MediaStore video index over Movies, Download/0000, Download/1DMP and
+  Download/VideoDroid (READ_MEDIA_VIDEO, no MANAGE_EXTERNAL_STORAGE), persisted in Room.
+- Embedded subtitle track probe with platform MediaExtractor (no extra grant), plus
+  video codec read from the same pass; bitrate derived from size/duration.
+- External subtitles via SAF folder grant (rooted at /storage/emulated/0): .srt/.ass/
+  .vtt/.sub walked with DocumentFile, matched by normalised stem (language/release
+  tokens stripped), cue table parsed and compared to duration.
+- Subtitle state distinguishes NOT_SCANNED from MISSING: without the grant every
+  film reads "subs: not scanned"; MISSING only after the scan ran. Today shows
+  "needs subs (n) · m not scanned".
+- Drift tolerance 2 s; candidates covering under half the runtime or unreadable
+  cue tables are MISMATCH — never OK.
+- Library: live titles, search/filters, long-press multi-select with selection bar,
+  SAF grant banner ("Grant folder access" / "Change folder").
+- Today reads live storage, battery, thermal and counts.
+- Polish: amber missing-subs badge, neutral heat pill below 70 °C, 40 % poster cap,
+  2x2 detail actions, single status-bar inset, chip-row fade, snackbar type.
+
 ## 0.1.0 — M0 shell
 
 - New Android app: dark-first Compose shell with the Stash design system (ink/surface/mint
