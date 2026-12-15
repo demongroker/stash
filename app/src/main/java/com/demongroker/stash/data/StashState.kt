@@ -68,7 +68,9 @@ object StashState {
   /** Full rescan: MediaStore videos + embedded probe + SAF subtitle walk + Room persist. */
   suspend fun refresh(context: Context) {
     if (!mutex.tryLock()) return
-    scanning = true
+    // Compose state must only be written on the main thread: ScanService calls this
+    // from Dispatchers.Default, and off-main writes left the UI on a stale frame.
+    withContext(Dispatchers.Main) { scanning = true; message = null }
     try {
       withContext(Dispatchers.IO) {
         val result = StashScanner.scan(context)
@@ -84,7 +86,7 @@ object StashState {
     } catch (e: Throwable) {
       withContext(Dispatchers.Main) { message = "Scan failed: ${e.message}" }
     } finally {
-      scanning = false
+      withContext(Dispatchers.Main) { scanning = false }
       mutex.unlock()
     }
   }
@@ -102,28 +104,40 @@ object StashState {
     runCatching { ScanService.start(context) }
   }
 
-  suspend fun readDeviceStats(context: Context) = withContext(Dispatchers.IO) {
-    runCatching {
-      val stat = StatFs(Environment.getExternalStorageDirectory().absolutePath)
-      totalBytes = stat.totalBytes
-      freeBytes = stat.availableBytes
+  suspend fun readDeviceStats(context: Context) {
+    val (total, free, pct, heat) = withContext(Dispatchers.IO) {
+      val stat = runCatching {
+        val s = StatFs(Environment.getExternalStorageDirectory().absolutePath)
+        s.totalBytes to s.availableBytes
+      }.getOrNull()
+      val battery = runCatching {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+      }.getOrDefault(0)
+      Stats(stat?.first ?: 0L, stat?.second ?: 0L, battery, readHeat(context))
     }
-    runCatching {
-      val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-      batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 0
+    withContext(Dispatchers.Main) {
+      totalBytes = total
+      freeBytes = free
+      batteryPct = pct
+      heatC = heat
     }
-    heatC = readHeat(context)
   }
+
+  private data class Stats(val total: Long, val free: Long, val pct: Int, val heat: Int)
 
   private fun readHeat(context: Context): Int {
     var maxC = -1
     runCatching {
       File("/sys/class/thermal").listFiles()?.forEach { zone ->
+        // Only zones whose `type` names a temperature sensor; lvl/ibat/socd/bcl/sdr
+        // zones expose current limits or levels, not degrees (Thermal.kt).
+        val type = runCatching { File(zone, "type").readText().trim() }.getOrNull()
+          ?: return@forEach
         val text = runCatching { File(zone, "temp").takeIf { it.canRead() }?.readText()?.trim() }.getOrNull()
           ?: return@forEach
-        val raw = text.toIntOrNull() ?: return@forEach
-        val c = if (raw > 1000) raw / 1000 else raw
-        if (c in 1..120) maxC = maxOf(maxC, c)
+        val c = Thermal.parseTemp(type, text) ?: return@forEach
+        maxC = maxOf(maxC, c)
       }
     }
     if (maxC > 0) return maxC

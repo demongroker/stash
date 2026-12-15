@@ -204,8 +204,17 @@ fun LibraryScreen(
       }
     }
     if (StashState.scanning && titles.isEmpty()) {
-      // Keep the banner above visible; show progress instead of "Nothing matches".
-      Box(modifier = Modifier.fillMaxSize())
+      // Banner + scan row stay above; show a centered state instead of a blank area.
+      Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = "Scanning your library…",
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     } else if (filtered.isEmpty()) {
       EmptyLibrary(onShowAll = { filter = LibraryFilter.ALL; query = "" })
     } else {

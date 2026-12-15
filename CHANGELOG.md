@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2 — heat pill + Library scan-state fixes
+
+- Heat pill: readHeat now only accepts thermal zones whose `type` names a temperature
+  sensor and rejects non-temperature families (`lvl`, `ibat`, `socd`, `bcl`, `sdr`).
+  Previously the max over all zones reported e.g. 114–120 °C from the battery
+  current-limit level (`pmih010x-ibat-lvl0`). Falls back to the battery temperature.
+- StashState Compose writes (`scanning`, stats, titles) now happen on the main thread;
+  ScanService runs on a background dispatcher, and off-main writes could leave the
+  Library on a stale/empty frame.
+- Library scanning-empty state shows a centered "Scanning your library…" message
+  instead of a blank area (banner and progress row stay above it).
+
 ## 0.2.1 — M1 device fixes
 
 - Library root now applies the status-bar inset (no TopAppBar there, so the search
