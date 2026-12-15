@@ -52,8 +52,13 @@ android {
       if (relSigning.storeFile != null) {
         signingConfig = relSigning
       }
-      isMinifyEnabled = false
-      isShrinkResources = false
+      // v1 hard limit: APK < 20 MB. R8 + resource shrink keeps the shell well under it.
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro",
+      )
     }
   }
 
