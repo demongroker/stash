@@ -1,0 +1,101 @@
+name: Build signed APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          BIN=$(ls -d "$SDK"/cmdline-tools/*/bin 2>/dev/null | head -1)
+          if [ -n "$BIN" ]; then
+            yes | "$BIN/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$BIN/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
+          fi
+          ls "$SDK/platforms" 2>/dev/null | tail -3
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "STASH_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build release + tests
+        env:
+          STASH_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          STASH_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STASH_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION//\//-}"
+          mkdir -p out
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -x lint
+          cp app/build/outputs/apk/release/app-release.apk "out/stash-${VERSION}.apk"
+          ls -la out
+
+      - name: Checksums
+        run: |
+          cd out
+          for f in *.apk; do sha256sum "$f" > "$f.sha256"; done
+          cat *.sha256
+
+      - name: Upload stage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stash-${{ github.ref_name }}-${{ github.sha }}
+          path: out/
+          retention-days: 3
+
+      - name: Publish release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          TESTS=$(find app/build/test-results/testDebugUnitTest -name '*.xml' -print0 2>/dev/null \
+            | xargs -0 grep -ho 'tests="[0-9]*"' 2>/dev/null \
+            | sed 's/[^0-9]//g' | awk '{s+=$1} END {print s+0}')
+          {
+            echo "Stash ${TAG} — signed build."
+            echo ""
+            echo "- sha: ${GITHUB_SHA}"
+            echo "- unit tests: ${TESTS}"
+            echo ""
+            echo "| Asset | SHA-256 |"
+            echo "| --- | --- |"
+            for f in out/*.apk.sha256; do
+              base=$(basename "$f" .sha256)
+              sum=$(awk '{print $1}' "$f")
+              echo "| \`${base}\` | \`${sum}\` |"
+            done
+          } > "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --title "Stash ${TAG}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
