@@ -9,7 +9,8 @@ class FormatTest {
     assertEquals("0 B", Format.bytes(0))
     assertEquals("512 B", Format.bytes(512))
     assertEquals("1.5 GB", Format.bytes(1610612736L))
-    assertEquals("4.5 GB", Format.bytes(4_500_000_000L))
+    assertEquals("4.2 GB", Format.bytes(4_500_000_000L))
+    assertEquals("4.5 GB", Format.bytes(4_831_838_208L))
     assertEquals("1.0 TB", Format.bytes(1024L * 1024 * 1024 * 1024))
   }
 

@@ -107,7 +107,7 @@ object FakeData {
       name = "Viewer Discretion Advised",
       year = null,
       isClip = true,
-      sizeBytes = 4_500_000_000L,
+      sizeBytes = 4_831_838_208L, // 4.5 GiB
       durationMs = 1 * HOUR + 49 * MIN,
       bitrateKbps = 5520,
       width = 1920,
