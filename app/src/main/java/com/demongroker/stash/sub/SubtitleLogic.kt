@@ -18,7 +18,9 @@ data class SubtitleVerdict(
  *
  * Rules (Baron's M1 design):
  * - A MISSING verdict is only valid once the external scan has actually run
- *   (`safScanned == true`). Without that grant the state is NOT_SCANNED.
+ *   (`safScanned == true`) AND found at least one subtitle file somewhere in the
+ *   granted tree. A grant whose tree yields zero subtitle files is NOT_SCANNED
+ *   (the folder is probably wrong), never MISSING.
  * - Drift tolerance is 2 s between the last cue end and the container duration.
  * - A candidate whose cue table covers under half the runtime, or is empty, is
  *   MISMATCH — a mismatched pair must never read OK.
@@ -135,6 +137,7 @@ object SubtitleLogic {
     safScanned: Boolean,
     externalName: String?,
     cues: CueTable?,
+    subtitleFiles: Int = Int.MAX_VALUE,
   ): SubtitleVerdict {
     if (externalName != null) {
       if (cues == null || cues.cueCount == 0) {
@@ -166,6 +169,13 @@ object SubtitleLogic {
     }
     if (!safScanned) {
       return SubtitleVerdict(SubtitleState.NOT_SCANNED, 0, "Folder access not granted — external subs not scanned")
+    }
+    if (subtitleFiles == 0) {
+      return SubtitleVerdict(
+        SubtitleState.NOT_SCANNED,
+        0,
+        "Granted folder contains no subtitle files — folder may be wrong",
+      )
     }
     return SubtitleVerdict(SubtitleState.MISSING, 0, "No subtitle track and no matching file")
   }

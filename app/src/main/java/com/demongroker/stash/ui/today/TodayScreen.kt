@@ -71,10 +71,10 @@ fun TodayScreen(onOpenFilter: (String) -> Unit) {
         } else {
           "Needs subtitles ($needs)"
         },
-        detail = if (StashState.safScanned) {
-          "Films with no subtitle track at all"
-        } else {
-          "Grant folder access in Library to scan external subs"
+        detail = when {
+          !StashState.safScanned -> "Grant folder access in Library to scan external subs"
+          StashState.subtitleFiles == 0 -> "Granted folder has no subtitle files — tap Change folder in Library"
+          else -> "Films with no subtitle track at all"
         },
         onClick = { onOpenFilter("nosubs") },
       )

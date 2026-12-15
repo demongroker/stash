@@ -158,7 +158,11 @@ fun LibraryScreen(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = "External subs scanned: ${StashState.subtitleFiles} files",
+          text = if (StashState.subtitleFiles == 0) {
+            "External subs scanned: 0 files — folder may be wrong"
+          } else {
+            "External subs scanned: ${StashState.subtitleFiles} files"
+          },
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),

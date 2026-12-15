@@ -96,6 +96,7 @@ object StashScanner {
           safScanned = safScanned,
           externalName = candidate,
           cues = cues,
+          subtitleFiles = subtitles.size,
         )
         val bitrateKbps = if (duration > 0) ((size * 8) / duration).toInt() else 0
         val title = StashTitle(

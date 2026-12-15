@@ -65,6 +65,19 @@ class SubtitleLogicTest {
   }
 
   @Test
+  fun emptyGrantedFolderIsNotScannedNotMissing() {
+    val emptyTree = SubtitleLogic.verdict(
+      100_000L, 0, safScanned = true, externalName = null, cues = null, subtitleFiles = 0,
+    )
+    assertEquals(SubtitleState.NOT_SCANNED, emptyTree.state)
+
+    val realTree = SubtitleLogic.verdict(
+      100_000L, 0, safScanned = true, externalName = null, cues = null, subtitleFiles = 24,
+    )
+    assertEquals(SubtitleState.MISSING, realTree.state)
+  }
+
+  @Test
   fun driftToleranceIsTwoSecondsAndMismatchIsNeverOk() {
     val duration = 100_000L
     val ok = SubtitleLogic.verdict(duration, 0, true, "x.en.srt", CueTable(500, 99_500L))

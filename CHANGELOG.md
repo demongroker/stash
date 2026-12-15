@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.5 — zero subtitle files in the granted tree is NOT_SCANNED, never MISSING
+
+- `SubtitleLogic.verdict(...)` takes `subtitleFiles`; when the SAF scan ran but the
+  granted tree yielded 0 subtitle files the verdict is NOT_SCANNED
+  ("Granted folder contains no subtitle files — folder may be wrong") instead of
+  a false MISSING on every film. StashScanner passes the real count.
+- Library banner: "External subs scanned: 0 files — folder may be wrong";
+  Today detail points to Change folder in Library.
+
 ## 0.2.4 — media roots moved to /storage/emulated/0/Stash
 
 - VIDEO_ROOTS = `stash/films/`, `stash/clips/` (was movies/, download/0000, download/1dmp,
