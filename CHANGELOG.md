@@ -12,8 +12,7 @@
 - **Accessibility**: poster cards announce title + subtitle verdict; Detail
   buttons announce "Play <title> in Vela", "Fix subs for <title>",
   "Compress <title>", "Share <title>"; remove maxLines clipping on action
-  buttons; job progress line is a polite live region; Today report flow
-  announces progress.
+  buttons; job progress line is a polite live region.
 - README stages table corrected: M0–M4 shipped, M5 in progress.
 
 ## 0.4.2 — fix Undo/purge after Remove original
