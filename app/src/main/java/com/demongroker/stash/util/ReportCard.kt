@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.demongroker.stash.data.StashState
 import com.demongroker.stash.data.SubtitleState
@@ -126,7 +127,8 @@ object ReportCard {
     }
 
     // Footer health line
-    val footer = "OptiPlex media health · ${state.titles.size} titles · ${state.subtitleFiles} external subs"
+    val device = Build.MODEL?.takeIf { it.isNotBlank() } ?: "device"
+    val footer = "Stash · $device · ${state.titles.size} titles · ${state.subtitleFiles} external subs"
     c.drawText(footer, 64f, HEIGHT - 64f, mutedPaint)
 
     val dir = File(context.cacheDir, "share").apply { mkdirs() }

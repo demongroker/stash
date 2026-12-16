@@ -63,6 +63,25 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
   val explain: (String) -> Unit = { action ->
     scope.launch { snackbarHostState.showSnackbar("$action arrives in a later stage") }
   }
+  val playInVela: suspend (android.content.Context, com.demongroker.stash.data.StashTitle, SnackbarHostState) -> Unit =
+    { ctx, t, host ->
+      val uri = SubtitleWriter.videoUri(ctx, t)
+      if (uri == null) {
+        host.showSnackbar("Couldn't locate the video in the granted folder")
+      } else {
+        val view = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+          setDataAndType(uri, "video/*")
+          addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val vela = android.content.Intent(view).apply { `package` = "app.vela.player" }
+        val launched = runCatching { ctx.startActivity(vela) }.isSuccess
+        if (!launched) {
+          runCatching {
+            ctx.startActivity(android.content.Intent.createChooser(view, "Play with"))
+          }.onFailure { host.showSnackbar("No app available to play this video") }
+        }
+      }
+    }
 
   if (title == null) {
     Scaffold(
@@ -101,7 +120,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = { ActionRow(onPlay = { explain("Play in Vela") }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { explain("Share") }) },
+    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { explain("Share") }) },
   ) { padding ->
     Column(
       modifier = Modifier

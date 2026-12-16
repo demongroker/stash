@@ -75,6 +75,23 @@ object SubtitleWriter {
       }.getOrNull()
     }
 
+  /** Resolves the video's SAF document URI inside the granted tree. */
+  suspend fun videoUri(context: Context, title: StashTitle): Uri? = withContext(Dispatchers.IO) {
+    runCatching {
+      val segments = title.path.split('/').filter { it.isNotBlank() }
+      if (segments.size < 2) return@runCatching null
+      val videoName = segments.last()
+      val allDirs = segments.dropLast(1)
+      for (treeUri in SafStore.trees(context)) {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: continue
+        val dir = resolveDir(root, allDirs) ?: continue
+        val file = dir.listFiles().firstOrNull { it.isFile && it.name.equals(videoName, ignoreCase = true) }
+        if (file != null) return@runCatching file.uri
+      }
+      null
+    }.getOrNull()
+  }
+
   suspend fun delete(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
     runCatching { DocumentFile.fromSingleUri(context, uri)?.delete() == true }.getOrDefault(false)
   }

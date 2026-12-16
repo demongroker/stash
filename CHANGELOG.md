@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.5 — M3 start: Play in Vela, report-card footer device name
+
+- M2 closed on device (report card share verified, 0.3.4).
+- Detail → Play in Vela now resolves the video's SAF document URI and sends an
+  explicit ACTION_VIEW intent to `app.vela.player` with read permission; if Vela
+  doesn't accept it, falls back to a chooser; a missing video or no handler
+  shows a snackbar ("later stage" stub replaced).
+- Report card footer now uses the real device model (`Stash · <Build.MODEL> ·
+  N titles · M external subs`) instead of the hardcoded host name.
+
 ## 0.3.4 — fix report-card share crash
 
 - `ReportCard.share` starts the chooser with `FLAG_ACTIVITY_NEW_TASK`
