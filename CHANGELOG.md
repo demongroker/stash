@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1 — Compress bug fixes from device test
+
+- Remove original now resolves the tree-backed SAF document (SingleDocumentFile
+  cannot rename) so `*.stash-removed` rename + Undo works; sheet has its own
+  SnackbarHost so Undo/queued messages are visible above the sheet.
+- Heat abort no longer overwritten as Cancelled: sets FAILED with "Aborted:
+  phone too hot"; starting a resumed job while already ≥75 °C pauses until cool
+  instead of aborting at frame 0.
+- HEVC encoder requests CBR when the codec supports it (stops ~1.68 vs 1.5
+  Mbps overshoot); falls back to VBR otherwise.
+- Sheet target text shows 1 decimal ("1.5 Mbps"); Start button debounced 800 ms
+  (no instant "already running" flash); output name uses the source basename.
+
 ## 0.4.0 — M4 Compress: HEVC transcode sheet + queue
 
 - Detail → Compress opens the Compress sheet: source size/bitrate, HEVC preset

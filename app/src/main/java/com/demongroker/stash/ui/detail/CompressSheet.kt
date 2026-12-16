@@ -1,6 +1,7 @@
 package com.demongroker.stash.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -27,6 +29,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -52,12 +55,15 @@ fun CompressSheet(
   val scope = rememberCoroutineScope()
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   var bitrate by remember { mutableIntStateOf(2000) }
+  var lastStartClick by remember { mutableLongStateOf(0L) }
+  val sheetSnack = remember { SnackbarHostState() }
   val active = CompressManager.activeJob()
   val jobs = CompressManager.jobs
   val srcGb = title.sizeBytes / (1024.0 * 1024.0 * 1024.0)
   val estBytes = ((title.durationMs / 1000.0) * (bitrate + 128) * 1000 / 8).toLong()
 
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    Box {
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -73,7 +79,7 @@ fun CompressSheet(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        "Output: HEVC ${title.width}×${title.height}, target ${bitrate / 1000} Mbps, MP4 with AAC audio copied when the source audio is AAC.",
+        "Output: HEVC ${title.width}×${title.height}, target ${"%.1f".format(bitrate / 1000.0)} Mbps, MP4; AAC audio copied directly, other audio codecs transcoded to AAC.",
         style = MaterialTheme.typography.bodySmall,
       )
       Text("Quality preset", style = MaterialTheme.typography.labelLarge)
@@ -99,11 +105,13 @@ fun CompressSheet(
       Spacer(Modifier.height(4.dp))
       Button(
         onClick = {
+          val now = System.currentTimeMillis()
+          if (now - lastStartClick < 800) return@Button
+          lastStartClick = now
           val id = CompressManager.enqueue(context, title, bitrate)
-          if (id == null) {
-            scope.launch { snackbarHostState.showSnackbar("A compress job is already running") }
-          } else {
-            scope.launch { snackbarHostState.showSnackbar("Compress queued — ${title.name}") }
+          scope.launch {
+            if (id == null) sheetSnack.showSnackbar("A compress job is already running")
+            else sheetSnack.showSnackbar("Compress queued — ${title.name}")
           }
         },
         enabled = active == null,
@@ -114,9 +122,11 @@ fun CompressSheet(
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Text("Queue", style = MaterialTheme.typography.titleMedium)
         jobs.forEach { job ->
-          CompressJobRow(job, snackbarHostState)
+          CompressJobRow(job, sheetSnack)
         }
       }
+    }
+    SnackbarHost(hostState = sheetSnack, modifier = Modifier.align(Alignment.BottomCenter))
     }
   }
 }

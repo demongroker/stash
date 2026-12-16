@@ -104,21 +104,25 @@ object CompressManager {
   }
 
   /** Rename the original out of the way so Undo can bring it back. */
+  private suspend fun originalDoc(context: Context, job: CompressJobEntity): DocumentFile? =
+    SubtitleWriter.videoDoc(context, titleFor(job))
+      ?: runCatching { DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) }.getOrNull()
+
   suspend fun hideOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) ?: return false
+    val doc = originalDoc(context, job) ?: return false
     val name = doc.name ?: return false
     return runCatching { doc.renameTo("$name.stash-removed") }.getOrDefault(false)
   }
 
   suspend fun restoreOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) ?: return false
+    val doc = originalDoc(context, job) ?: return false
     val name = doc.name ?: return false
     val original = name.removeSuffix(".stash-removed")
     return runCatching { doc.renameTo(original) }.getOrDefault(false)
   }
 
   suspend fun purgeOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) ?: return true
+    val doc = originalDoc(context, job) ?: return true
     return runCatching { doc.delete() }.getOrDefault(true)
   }
 
@@ -149,7 +153,13 @@ object CompressManager {
   }
 
   private suspend fun process(ctx: Context, initial: CompressJobEntity) {
-    var job = initial.copy(status = "RUNNING", message = null, progress = 0f, framesDone = 0, updatedAt = System.currentTimeMillis())
+    var job = initial.copy(
+      status = "RUNNING",
+      message = if (initial.message?.startsWith("Resuming") == true) initial.message else null,
+      progress = 0f,
+      framesDone = 0,
+      updatedAt = System.currentTimeMillis(),
+    )
     update(job, persistNow = true)
     val tmp = File(ctx.cacheDir, "compress-${job.id}.mp4").apply { delete() }
     try {
@@ -166,6 +176,17 @@ object CompressManager {
         job = job.copy(framesDone = framesDone, framesTotal = framesTotal, progress = progressUpdate, fps = fps)
         update(job)
       }
+      if (result.cancelled) {
+        tmp.delete()
+        val reason = result.abortReason
+        job = if (reason != null) {
+          job.copy(status = "FAILED", message = reason, progress = 0f, framesDone = 0)
+        } else {
+          job.copy(status = "CANCELLED", message = "Cancelled", progress = 0f, framesDone = 0)
+        }
+        update(job, persistNow = true)
+        return
+      }
       job = job.copy(framesDone = result.frames, framesTotal = result.framesTotal, progress = 1f, status = "VERIFYING", message = "Verifying output…")
       update(job, persistNow = true)
 
@@ -174,17 +195,10 @@ object CompressManager {
       val srcTracks = probeTrackCountUri(ctx, uri)
       val outSize = tmp.length()
       val problems = buildList {
-        if (result.cancelled) add("Cancelled")
         if (outDurMs <= 0 || kotlin.math.abs(outDurMs - job.durationMs) > 2000) add("Duration mismatch ($outDurMs ms vs ${job.durationMs} ms)")
         if (outSize <= 0 || outSize >= job.sourceSize) add("Output is not smaller (${outSize / 1024} KB vs ${job.sourceSize / 1024} KB)")
         if (outTracks < 1) add("No playable video track")
         if (result.audioNote == "audio copied" && outTracks < srcTracks) add("Track count below source ($outTracks < $srcTracks)")
-      }
-      if (result.cancelled) {
-        tmp.delete()
-        job = job.copy(status = "CANCELLED", message = "Cancelled")
-        update(job, persistNow = true)
-        return
       }
       if (problems.isNotEmpty()) {
         tmp.delete()
@@ -192,7 +206,8 @@ object CompressManager {
         update(job, persistNow = true)
         return
       }
-      val outName = "${job.titleName}.compressed.mp4"
+      val srcStem = job.titlePath.substringAfterLast('/').substringBeforeLast('.').ifBlank { job.titleName }
+      val outName = "$srcStem.compressed.mp4"
       val destUri = SubtitleWriter.createSibling(ctx, titleFor(job), outName, "video/mp4")
       if (destUri == null) {
         tmp.delete()
@@ -246,6 +261,7 @@ object CompressManager {
     val framesTotal: Int,
     val cancelled: Boolean,
     val audioNote: String,
+    val abortReason: String? = null,
   )
 
   private suspend fun encode(
@@ -307,6 +323,16 @@ object CompressManager {
       setInteger(MediaFormat.KEY_BIT_RATE, job.bitrateKbps * 1000)
       setInteger(MediaFormat.KEY_FRAME_RATE, srcFps)
       setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+      // Prefer CBR so the encoder doesn't overshoot the requested target.
+      val mode = runCatching {
+        val caps = encoder.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
+        if (caps.encoderCapabilities.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)) {
+          MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+        } else {
+          MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+        }
+      }.getOrDefault(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+      setInteger(MediaFormat.KEY_BITRATE_MODE, mode)
     }
     encoder.configure(encFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
     val encSurface = encoder.createInputSurface()
@@ -402,7 +428,7 @@ object CompressManager {
       if (frames % 20 == 0) {
         val heat = readHeat(ctx)
         lastHeat = heat
-        if (heat >= HEAT_ABORT) {
+        if (heat >= HEAT_ABORT && frames > 0) {
           runCatching { muxer.stop() }
           runCatching { muxer.release() }
           runCatching { decoder.stop() }; runCatching { decoder.release() }
@@ -410,7 +436,7 @@ object CompressManager {
           runCatching { ax?.release() }; extractor.release()
           val j = job.copy(status = "FAILED", message = "Aborted: phone too hot ($heat °C)", updatedAt = System.currentTimeMillis())
           update(j, persistNow = true)
-          return EncodeResult(frames, framesTotal, true, audioNote)
+          return EncodeResult(frames, framesTotal, true, audioNote, "Aborted: phone too hot ($heat °C)")
         }
         if (heat >= HEAT_PAUSE) {
           if (!pausedForHeat) {
