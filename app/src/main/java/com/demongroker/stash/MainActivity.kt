@@ -1,7 +1,11 @@
 package com.demongroker.stash
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.demongroker.stash.data.InboxStore
 import com.demongroker.stash.data.StashState
 import com.demongroker.stash.ui.StashApp
 import com.demongroker.stash.ui.theme.StashTheme
@@ -39,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    InboxStore.load(applicationContext)
+    handleInboxIntent(intent)
     enableEdgeToEdge()
     setContent {
       StashTheme {
@@ -64,6 +71,40 @@ class MainActivity : ComponentActivity() {
       Manifest.permission.POST_NOTIFICATIONS,
     ) == PackageManager.PERMISSION_GRANTED
     if (!granted) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleInboxIntent(intent)
+  }
+
+  /** Stash Inbox share-target: ACTION_SEND video/* or text/plain. */
+  private fun handleInboxIntent(intent: Intent?) {
+    if (intent?.action != Intent.ACTION_SEND) return
+    val type = intent.type ?: return
+    when {
+      type == "text/plain" -> {
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (text.isNotEmpty()) {
+          InboxStore.add(applicationContext, "text", text)
+          Toast.makeText(this, "Saved link to Stash Inbox", Toast.LENGTH_SHORT).show()
+        }
+      }
+      type.startsWith("video/") -> {
+        @Suppress("DEPRECATION")
+        val uri: Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (uri != null) {
+          val label = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+              if (c.moveToFirst()) c.getString(0) else null
+            }
+          }.getOrNull().orEmpty()
+          InboxStore.add(applicationContext, "video", uri.toString(), label)
+          Toast.makeText(this, "Saved video to Stash Inbox", Toast.LENGTH_SHORT).show()
+        }
+      }
+    }
   }
 
   override fun onResume() {

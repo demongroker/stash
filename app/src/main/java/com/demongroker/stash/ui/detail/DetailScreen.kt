@@ -1,5 +1,7 @@
 package com.demongroker.stash.ui.detail
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,7 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demongroker.stash.data.FakeData
@@ -52,7 +56,7 @@ import com.demongroker.stash.data.SubtitleWriter
 import androidx.compose.material3.SnackbarDuration
 import android.net.Uri
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(titleId: String, onBack: () -> Unit) {
   val title = StashState.find(titleId) ?: FakeData.findTitle(titleId)
@@ -168,6 +172,23 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
         )
       }
       Text(text = title.name, style = MaterialTheme.typography.displaySmall)
+      if (title.path.isNotBlank()) {
+        val clipboard = LocalClipboardManager.current
+        Text(
+          text = "Path: ${title.path}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+              onClick = {},
+              onLongClick = {
+                clipboard.setText(AnnotatedString(title.path))
+                scope.launch { snackbarHostState.showSnackbar("Path copied") }
+              },
+            ),
+        )
+      }
       ChipRow(title)
       Text(
         text = "SUBTITLES",

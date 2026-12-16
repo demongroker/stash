@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7 — M3 complete: Stash Inbox share-target + copy path
+
+- Stash Inbox: MainActivity receives ACTION_SEND `video/*` (stored as content
+  URI + display name) and `text/plain` (links/text), persisted in prefs
+  (`InboxStore`, max 50, deduped), with a third Inbox tab (entry list, tap to
+  copy, remove, clear).
+- Detail: path line added; long-press copies the title path with a
+  "Path copied" snackbar.
+
 ## 0.3.6 — M3: Detail Share out, friendly device name on card
 
 - Detail → Share now sends the video's SAF content URI via ACTION_SEND

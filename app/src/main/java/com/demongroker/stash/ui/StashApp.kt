@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.demongroker.stash.ui.detail.DetailScreen
+import com.demongroker.stash.ui.inbox.InboxScreen
 import com.demongroker.stash.ui.library.LibraryScreen
 import com.demongroker.stash.ui.today.TodayScreen
 import kotlinx.serialization.Serializable
@@ -35,6 +37,9 @@ data class LibraryRoute(val filter: String = FILTER_ALL)
 
 @Serializable
 data class DetailRoute(val id: String)
+
+@Serializable
+data object InboxRoute
 
 const val FILTER_ALL = "all"
 
@@ -72,6 +77,12 @@ fun StashApp() {
             icon = { Icon(Icons.AutoMirrored.Filled.List, null) },
             label = { Text("Library") },
           )
+          NavigationBarItem(
+            selected = destination?.hasRoute(InboxRoute::class) == true,
+            onClick = { select(InboxRoute) },
+            icon = { Icon(Icons.Default.Email, null) },
+            label = { Text("Inbox") },
+          )
         }
       }
     },
@@ -92,6 +103,9 @@ fun StashApp() {
           initialFilter = route.filter,
           onOpenTitle = { id -> navController.navigate(DetailRoute(id)) },
         )
+      }
+      composable<InboxRoute> {
+        InboxScreen()
       }
       composable<DetailRoute> { entry ->
         val route = entry.toRoute<DetailRoute>()
