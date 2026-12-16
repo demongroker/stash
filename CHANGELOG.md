@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6 — M3: Detail Share out, friendly device name on card
+
+- Detail → Share now sends the video's SAF content URI via ACTION_SEND
+  (video/*, ClipData grant, chooser with NEW_TASK); missing file or no handler
+  shows a snackbar (stub replaced).
+- Report card footer uses `ro.product.marketname` (e.g. POCO F8 Pro) via
+  reflection with Build.MODEL fallback.
+
 ## 0.3.5 — M3 start: Play in Vela, report-card footer device name
 
 - M2 closed on device (report card share verified, 0.3.4).

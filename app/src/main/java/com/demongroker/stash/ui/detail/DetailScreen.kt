@@ -83,6 +83,26 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       }
     }
 
+  val shareVideo: suspend (android.content.Context, com.demongroker.stash.data.StashTitle, SnackbarHostState) -> Unit =
+    { ctx, t, host ->
+      val uri = SubtitleWriter.videoUri(ctx, t)
+      if (uri == null) {
+        host.showSnackbar("Couldn't locate the video in the granted folder")
+      } else {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+          type = "video/*"
+          putExtra(android.content.Intent.EXTRA_STREAM, uri)
+          clipData = android.content.ClipData.newRawUri(t.name, uri)
+          addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(send, "Share ${t.name}").apply {
+          addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val ok = runCatching { ctx.startActivity(chooser) }.isSuccess
+        if (!ok) host.showSnackbar("No app available to share this video")
+      }
+    }
+
   if (title == null) {
     Scaffold(
       topBar = {
@@ -120,7 +140,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { explain("Share") }) },
+    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { scope.launch { shareVideo(context, title, snackbarHostState) } }) },
   ) { padding ->
     Column(
       modifier = Modifier

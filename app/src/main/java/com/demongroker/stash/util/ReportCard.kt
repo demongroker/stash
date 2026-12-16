@@ -127,7 +127,7 @@ object ReportCard {
     }
 
     // Footer health line
-    val device = Build.MODEL?.takeIf { it.isNotBlank() } ?: "device"
+    val device = deviceName()
     val footer = "Stash · $device · ${state.titles.size} titles · ${state.subtitleFiles} external subs"
     c.drawText(footer, 64f, HEIGHT - 64f, mutedPaint)
 
@@ -138,6 +138,16 @@ object ReportCard {
     }
     bmp.recycle()
     return file
+  }
+
+  /** Marketing device name when available (ro.product.marketname), else Build.MODEL. */
+  private fun deviceName(): String {
+    val market = runCatching {
+      val clazz = Class.forName("android.os.SystemProperties")
+      val get = clazz.getMethod("get", String::class.java)
+      (get.invoke(null, "ro.product.marketname") as? String)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+    return market ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "device"
   }
 
   /** Starts the system share sheet; returns false if no activity could handle it. */
