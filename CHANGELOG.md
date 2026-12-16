@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — fix Apply as copy path relative to SAF tree root
+
+- `SubtitleWriter.writeCopy` now resolves the video directory relative to the
+  granted tree root (drops a leading segment matching `root.name`), fixing the
+  off-by-one that made Apply as copy a silent no-op when the granted tree was
+  `Stash` while `title.path` starts with `Stash/`. A null result now surfaces a
+  snackbar "Couldn't write the copy — check the folder grant".
+
 ## 0.3.0 — M2: subtitle verdict detail, Fix subs sheet, multi-tree, report card
 
 - Detail sheet shows the explicit subtitle verdict line (state + detail from

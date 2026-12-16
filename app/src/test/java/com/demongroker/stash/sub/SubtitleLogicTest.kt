@@ -1,6 +1,7 @@
 package com.demongroker.stash.sub
 
 import com.demongroker.stash.data.SubtitleState
+import com.demongroker.stash.data.SubtitleWriter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -140,6 +141,16 @@ Fourth
     val vplus = SubtitleLogic.shiftSubtitleText("vtt", vtt, 500L)
     assertTrue(vplus.contains("00:01.500 --> 00:02.500"))
     assertEquals(srt, SubtitleLogic.shiftSubtitleText("srt", srt, 0L))
+  }
+
+  @Test
+  fun relativeDirSegmentsStripsTreeRootNameAndKeepsSubdirs() {
+    val path = "Stash/Films/3 Idiots (2009)/3 Idiots (2009).mkv"
+    assertEquals(listOf("Films", "3 Idiots (2009)"), SubtitleWriter.relativeDirSegments(path, "Stash"))
+    assertEquals(listOf("Films", "3 Idiots (2009)"), SubtitleWriter.relativeDirSegments(path, "stash"))
+    assertEquals(listOf("3 Idiots (2009)"), SubtitleWriter.relativeDirSegments(path, "Films"))
+    assertEquals(listOf("Stash", "Films", "3 Idiots (2009)"), SubtitleWriter.relativeDirSegments(path, null))
+    assertEquals(emptyList<String>(), SubtitleWriter.relativeDirSegments("notes.txt", "Stash"))
   }
 
   @Test

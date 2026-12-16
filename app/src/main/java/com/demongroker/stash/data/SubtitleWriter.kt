@@ -12,26 +12,57 @@ import kotlinx.coroutines.withContext
  * created document URI.
  */
 object SubtitleWriter {
+  /**
+   * Pure path-relative-to-tree-root helper. `title.path` is stored relative to
+   * /storage/emulated/0 (e.g. "Stash/Films/3 Idiots (2009)/3 Idiots (2009).mkv"),
+   * while the granted SAF tree root may already BE the "Stash" folder. Drop the
+   * leading segment when it equals the tree root name (case-insensitive) and
+   * return the directory segments to walk from the tree root.
+   */
+  fun relativeDirSegments(titlePath: String, rootName: String?): List<String> {
+    val segments = titlePath.split('/').filter { it.isNotBlank() }
+    if (segments.size < 2) return emptyList()
+    val dirs = segments.dropLast(1)
+    if (rootName != null) {
+      val rootIndex = dirs.indexOfFirst { it.equals(rootName, ignoreCase = true) }
+      if (rootIndex >= 0) return dirs.drop(rootIndex + 1)
+    }
+    return dirs
+  }
+
+  /** Resolve the video directory under [root], trying progressively shorter prefixes
+   *  (covers a tree granted at /Stash, /Stash/Films, or with an unnamed root). */
+  private fun resolveDir(root: DocumentFile, dirs: List<String>): DocumentFile? {
+    val candidates = buildList {
+      for (drop in 0 until dirs.size) add(dirs.drop(drop))
+    }
+    for (candidate in candidates) {
+      var dir = root
+      var ok = true
+      for (segment in candidate) {
+        val child = dir.listFiles().firstOrNull {
+          it.isDirectory && it.name.equals(segment, ignoreCase = true)
+        }
+        if (child == null) {
+          ok = false
+          break
+        }
+        dir = child
+      }
+      if (ok) return dir
+    }
+    return null
+  }
+
   suspend fun writeCopy(context: Context, title: StashTitle, fileName: String, content: String): Uri? =
     withContext(Dispatchers.IO) {
       runCatching {
         val trees = SafStore.trees(context)
-        val segments = title.path.split('/').filter { it.isNotBlank() }
-        if (segments.size < 2) return@runCatching null
-        val dirSegments = segments.dropLast(1)
         for (treeUri in trees) {
           val root = DocumentFile.fromTreeUri(context, treeUri) ?: continue
-          var dir = root
-          var matched = true
-          for (segment in dirSegments) {
-            val child = dir.listFiles().firstOrNull { it.isDirectory && it.name.equals(segment, ignoreCase = true) }
-            if (child == null) {
-              matched = false
-              break
-            }
-            dir = child
-          }
-          if (!matched) continue
+          val allDirs = title.path.split('/').filter { it.isNotBlank() }.dropLast(1)
+          if (allDirs.isEmpty()) continue
+          val dir = resolveDir(root, allDirs) ?: continue
           // Replace an older synced copy with the same name if one exists.
           dir.listFiles().firstOrNull { it.isFile && it.name == fileName }?.delete()
           val created = dir.createFile("application/x-subrip", fileName) ?: continue

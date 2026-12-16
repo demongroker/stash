@@ -183,6 +183,11 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
     FixSubsSheet(
       title = title,
       onDismiss = { showFix = false },
+      onFailed = {
+        scope.launch {
+          snackbarHostState.showSnackbar("Couldn't write the copy — check the folder grant")
+        }
+      },
       onApplied = { createdUri, fileName ->
         showFix = false
         scope.launch {

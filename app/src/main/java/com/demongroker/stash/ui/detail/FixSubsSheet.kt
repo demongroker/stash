@@ -53,6 +53,7 @@ fun FixSubsSheet(
   title: StashTitle,
   onDismiss: () -> Unit,
   onApplied: (createdUri: String, fileName: String) -> Unit,
+  onFailed: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -156,7 +157,11 @@ fun FixSubsSheet(
           scope.launch {
             val uri = SubtitleWriter.writeCopy(context, title, outName, shifted)
             busy = false
-            if (uri != null) onApplied(uri.toString(), outName)
+            if (uri != null) {
+              onApplied(uri.toString(), outName)
+            } else {
+              onFailed()
+            }
           }
         },
         modifier = Modifier.fillMaxWidth(),
