@@ -1,5 +1,7 @@
 package com.demongroker.stash.util
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -136,13 +138,25 @@ object ReportCard {
     return file
   }
 
-  fun share(context: Context, file: File) {
+  /** Starts the system share sheet; returns false if no activity could handle it. */
+  fun share(context: Context, file: File): Boolean = try {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
       type = "image/png"
       putExtra(Intent.EXTRA_STREAM, uri)
+      clipData = ClipData.newRawUri("report-card", uri)
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(send, "Share Stash report card"))
+    val chooser = Intent.createChooser(send, "Share Stash report card").apply {
+      // Callers pass the application context from a coroutine; a chooser started
+      // from a non-Activity context needs NEW_TASK or it throws.
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(chooser)
+    true
+  } catch (e: ActivityNotFoundException) {
+    false
+  } catch (e: SecurityException) {
+    false
   }
 }

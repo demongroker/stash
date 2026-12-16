@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4 — fix report-card share crash
+
+- `ReportCard.share` starts the chooser with `FLAG_ACTIVITY_NEW_TASK`
+  (application context from the coroutine), attaches `ClipData` for the URI
+  grant, and catches `ActivityNotFoundException` / `SecurityException`; the
+  Today screen shows a snackbar if no share sheet is available instead of
+  crashing.
+
 ## 0.3.3 — synced copies are first-class subtitle candidates
 
 - `SubtitleLogic.normalizeStem` strips the trailing `synced` token, and

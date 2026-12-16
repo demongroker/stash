@@ -55,7 +55,9 @@ import com.demongroker.stash.util.HeatState
 fun TodayScreen(onOpenFilter: (String) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val snackbarHostState = androidx.compose.material3.SnackbarHostState()
   Scaffold(
+    snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
     topBar = {
       TopAppBar(
         title = { Text("Stash", style = MaterialTheme.typography.displaySmall) },
@@ -65,7 +67,11 @@ fun TodayScreen(onOpenFilter: (String) -> Unit) {
               scope.launch {
                 val appCtx = context.applicationContext
                 val file = withContext(Dispatchers.IO) { runCatching { ReportCard.generate(appCtx) }.getOrNull() }
-                if (file != null) ReportCard.share(appCtx, file)
+                if (file == null) {
+                  snackbarHostState.showSnackbar("Couldn't build the report card")
+                } else if (!ReportCard.share(appCtx, file)) {
+                  snackbarHostState.showSnackbar("No app available to share the report card")
+                }
               }
             },
           ) { Icon(Icons.Default.Share, contentDescription = "Share report card") }
