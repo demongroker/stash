@@ -104,25 +104,35 @@ object CompressManager {
   }
 
   /** Rename the original out of the way so Undo can bring it back. */
-  private suspend fun originalDoc(context: Context, job: CompressJobEntity): DocumentFile? =
-    SubtitleWriter.videoDoc(context, titleFor(job))
-      ?: runCatching { DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) }.getOrNull()
+  private suspend fun originalDoc(context: Context, job: CompressJobEntity, removed: Boolean): DocumentFile? {
+    val title = titleFor(job)
+    val fileName = job.titlePath.substringAfterLast('/')
+    val wanted = if (removed) "$fileName.stash-removed" else fileName
+    SubtitleWriter.findSibling(context, title, wanted)?.let { return it }
+    if (!removed) {
+      runCatching { DocumentFile.fromSingleUri(context, Uri.parse(job.sourceUri)) }.getOrNull()?.let { return it }
+    }
+    // Last resort: scan siblings for either form (case/extension variations).
+    val dirDoc = SubtitleWriter.findSibling(context, title, wanted)
+    return dirDoc
+  }
 
   suspend fun hideOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = originalDoc(context, job) ?: return false
+    val doc = originalDoc(context, job, removed = false) ?: return false
     val name = doc.name ?: return false
+    if (name.endsWith(".stash-removed")) return true
     return runCatching { doc.renameTo("$name.stash-removed") }.getOrDefault(false)
   }
 
   suspend fun restoreOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = originalDoc(context, job) ?: return false
+    val doc = originalDoc(context, job, removed = true) ?: return false
     val name = doc.name ?: return false
     val original = name.removeSuffix(".stash-removed")
     return runCatching { doc.renameTo(original) }.getOrDefault(false)
   }
 
   suspend fun purgeOriginal(context: Context, job: CompressJobEntity): Boolean {
-    val doc = originalDoc(context, job) ?: return true
+    val doc = originalDoc(context, job, removed = true) ?: return true
     return runCatching { doc.delete() }.getOrDefault(true)
   }
 

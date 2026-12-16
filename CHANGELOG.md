@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2 — fix Undo/purge after Remove original
+
+- `originalDoc` now looks up the renamed sibling by exact name in the same SAF
+  folder (`<basename>.stash-removed`), so restore (Undo) and purge after snackbar
+  timeout find the tree-backed document; previously the lookup searched for the
+  original name and the dead pre-rename URI, so both were silent no-ops.
+  Remove-original on an already-renamed file returns success instead of failing.
+- Verified on 0.4.1: CBR 1.48 Mbps, AAC transcode (AC3→AAC 128k), resume after
+  kill, output basename name.
+
 ## 0.4.1 — Compress bug fixes from device test
 
 - Remove original now resolves the tree-backed SAF document (SingleDocumentFile

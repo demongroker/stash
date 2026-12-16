@@ -93,16 +93,19 @@ object SubtitleWriter {
   }
 
   /** Resolves the video's SAF document (not just its URI) inside the granted tree. */
-  suspend fun videoDoc(context: Context, title: StashTitle): DocumentFile? = withContext(Dispatchers.IO) {
+  suspend fun videoDoc(context: Context, title: StashTitle): DocumentFile? =
+    findSibling(context, title, title.path.substringAfterLast('/'))
+
+  /** Resolves a specific file name in the title's SAF folder. */
+  suspend fun findSibling(context: Context, title: StashTitle, fileName: String): DocumentFile? = withContext(Dispatchers.IO) {
     runCatching {
       val segments = title.path.split('/').filter { it.isNotBlank() }
       if (segments.size < 2) return@runCatching null
-      val videoName = segments.last()
       val allDirs = segments.dropLast(1)
       for (treeUri in SafStore.trees(context)) {
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: continue
         val dir = resolveDir(root, allDirs) ?: continue
-        val file = dir.listFiles().firstOrNull { it.isFile && it.name.equals(videoName, ignoreCase = true) }
+        val file = dir.listFiles().firstOrNull { it.isFile && it.name.equals(fileName, ignoreCase = true) }
         if (file != null) return@runCatching file
       }
       null
