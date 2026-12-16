@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.9 — M4 spike: hardware HEVC transcode probe
+
+- Adds `SpikeActivity` (`am start -n com.demongroker.stash/.SpikeActivity --eu uri <content uri>`):
+  decodes up to 10 s of a video into a Surface, encodes HEVC at 2 Mbps/30 fps
+  via `MediaCodec`, muxes MP4, and reports source/encoder/frames/bytes/fps/temp
+  on screen and under logcat tag `StashSpike`. Spike only — no UI yet.
+
 ## 0.3.8 — on-disk case preserved in displayed/copied path
 
 - M3 accepted on device (0.3.7).

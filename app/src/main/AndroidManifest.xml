@@ -40,6 +40,9 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".SpikeActivity"
+            android:exported="true" />
         <service
             android:name=".ScanService"
             android:exported="false"
