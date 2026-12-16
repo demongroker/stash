@@ -36,20 +36,22 @@ class SpikeActivity : Activity() {
       text = "Stash HEVC spike — starting…"
     }
     setContentView(label)
-    val uriStr = intent.getStringExtra("uri")
-    if (uriStr.isNullOrBlank()) {
+    @Suppress("DEPRECATION")
+    val parsed: Uri? = intent.getStringExtra("uri")?.let { Uri.parse(it) }
+      ?: (intent.getParcelableExtra("uri") as? Uri)
+    if (parsed == null) {
       label.text = "Missing --es uri content://..."
       return
     }
     Executors.newSingleThreadExecutor().execute {
-      val result = runCatching { spike(Uri.parse(uriStr)) }.getOrElse { "FAILED: ${it.javaClass.simpleName}: ${it.message}" }
+      val result = runCatching { spike(parsed) }.getOrElse { "FAILED: ${it.javaClass.simpleName}: ${it.message}" }
       Log.i("StashSpike", result)
       runOnUiThread { label.text = result }
     }
   }
 
   private fun spike(uri: Uri): String {
-    val out = File(cacheDir, "spike-hevc.mp4").apply { delete() }
+    val out = File(getExternalCacheDir() ?: cacheDir, "spike-hevc.mp4").apply { delete() }
     val extractor = MediaExtractor()
     extractor.setDataSource(this, uri, null)
     var vTrack = -1

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.10 — spike output to external cache; accept --es or --eu uri
+
+- SpikeActivity writes `spike-hevc.mp4` to `getExternalCacheDir()` so the file
+  can be pulled and played for playability checks; accepts string or Uri extra.
+  (0.3.9 device spike passed: c2.qti.hevc.encoder, 250 frames / 2445 KB in
+  761 ms, 328.5 fps, 720x1280 2 Mbps.)
+
 ## 0.3.9 — M4 spike: hardware HEVC transcode probe
 
 - Adds `SpikeActivity` (`am start -n com.demongroker.stash/.SpikeActivity --eu uri <content uri>`):
