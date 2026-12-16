@@ -57,6 +57,7 @@ import com.demongroker.stash.data.FakeData
 import com.demongroker.stash.data.StashState
 import com.demongroker.stash.data.LibraryFilter
 import com.demongroker.stash.data.StashTitle
+import com.demongroker.stash.data.SubtitleState
 import com.demongroker.stash.ui.components.PosterArt
 import com.demongroker.stash.ui.components.SubtitleBadge
 import com.demongroker.stash.util.Format
