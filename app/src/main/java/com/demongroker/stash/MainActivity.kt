@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
     handleInboxIntent(intent)
   }
 
-  /** Stash Inbox share-target: ACTION_SEND video/* or text/plain. */
+  /** Stash Inbox share-target: ACTION_SEND video or text/plain. */
   private fun handleInboxIntent(intent: Intent?) {
     if (intent?.action != Intent.ACTION_SEND) return
     val type = intent.type ?: return
