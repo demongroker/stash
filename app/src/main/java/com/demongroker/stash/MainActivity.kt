@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.demongroker.stash.data.CompressManager
 import com.demongroker.stash.data.InboxStore
 import com.demongroker.stash.data.StashState
 import com.demongroker.stash.ui.StashApp
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     InboxStore.load(applicationContext)
+    CompressManager.init(applicationContext)
     handleInboxIntent(intent)
     enableEdgeToEdge()
     setContent {

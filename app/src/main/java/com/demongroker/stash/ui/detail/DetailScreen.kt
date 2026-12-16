@@ -64,6 +64,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   var showFix by remember { mutableStateOf(false) }
+  var showCompress by remember { mutableStateOf(false) }
   val explain: (String) -> Unit = { action ->
     scope.launch { snackbarHostState.showSnackbar("$action arrives in a later stage") }
   }
@@ -144,7 +145,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { explain("Compress") }, onShare = { scope.launch { shareVideo(context, title, snackbarHostState) } }) },
+    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { showCompress = true }, onShare = { scope.launch { shareVideo(context, title, snackbarHostState) } }) },
   ) { padding ->
     Column(
       modifier = Modifier
@@ -238,6 +239,13 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
         )
       }
     }
+  }
+  if (showCompress) {
+    CompressSheet(
+      title = title,
+      snackbarHostState = snackbarHostState,
+      onDismiss = { showCompress = false },
+    )
   }
   if (showFix) {
     FixSubsSheet(

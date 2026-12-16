@@ -92,6 +92,40 @@ object SubtitleWriter {
     }.getOrNull()
   }
 
+  /** Resolves the video's SAF document (not just its URI) inside the granted tree. */
+  suspend fun videoDoc(context: Context, title: StashTitle): DocumentFile? = withContext(Dispatchers.IO) {
+    runCatching {
+      val segments = title.path.split('/').filter { it.isNotBlank() }
+      if (segments.size < 2) return@runCatching null
+      val videoName = segments.last()
+      val allDirs = segments.dropLast(1)
+      for (treeUri in SafStore.trees(context)) {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: continue
+        val dir = resolveDir(root, allDirs) ?: continue
+        val file = dir.listFiles().firstOrNull { it.isFile && it.name.equals(videoName, ignoreCase = true) }
+        if (file != null) return@runCatching file
+      }
+      null
+    }.getOrNull()
+  }
+
+  /** Creates (or replaces) a file in the same SAF folder as the title's video. */
+  suspend fun createSibling(context: Context, title: StashTitle, fileName: String, mime: String): Uri? =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val allDirs = title.path.split('/').filter { it.isNotBlank() }.dropLast(1)
+        if (allDirs.isEmpty()) return@runCatching null
+        for (treeUri in SafStore.trees(context)) {
+          val root = DocumentFile.fromTreeUri(context, treeUri) ?: continue
+          val dir = resolveDir(root, allDirs) ?: continue
+          dir.listFiles().firstOrNull { it.isFile && it.name == fileName }?.delete()
+          val created = dir.createFile(mime, fileName) ?: continue
+          return@runCatching created.uri
+        }
+        null
+      }.getOrNull()
+    }
+
   suspend fun delete(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
     runCatching { DocumentFile.fromSingleUri(context, uri)?.delete() == true }.getOrDefault(false)
   }

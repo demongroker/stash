@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 — M4 Compress: HEVC transcode sheet + queue
+
+- Detail → Compress opens the Compress sheet: source size/bitrate, HEVC preset
+  chips (1.5 / 2.0 / 2.5 Mbps, default 2.0), estimated output from duration, and
+  the heat/screen-on note. Start enqueues a job; a second job is refused while
+  one is active.
+- CompressManager: decode-to-Surface → hardware HEVC (c2.qti.hevc.encoder) →
+  MP4 with AAC passthrough when source audio is AAC; progress ring + ETA from
+  measured fps; Cancel; heat guard pauses ≥70 °C, aborts ≥75 °C.
+- Verify before replace: duration within 2 s, output smaller, track count
+  checked; on success writes `<name>.compressed.mp4` next to the original via
+  SAF and shows `X → Y GB`. Original kept until "Remove original" (rename with
+  10 s Undo snackbar; purge on timeout).
+- Room `compress.db` persists jobs; interrupted jobs are re-queued on launch,
+  never silently dropped.
+
 ## 0.3.10 — spike output to external cache; accept --es or --eu uri
 
 - SpikeActivity writes `spike-hevc.mp4` to `getExternalCacheDir()` so the file
