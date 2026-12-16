@@ -10,6 +10,7 @@
   instead of aborting at frame 0.
 - HEVC encoder requests CBR when the codec supports it (stops ~1.68 vs 1.5
   Mbps overshoot); falls back to VBR otherwise.
+- Non-AAC audio (AC3/EAC3/…) is decoded and encoded to AAC-LC 128 kbps in a temp audio-only MP4, then muxed into the output (heat-guarded); AAC sources still pass through.
 - Sheet target text shows 1 decimal ("1.5 Mbps"); Start button debounced 800 ms
   (no instant "already running" flash); output name uses the source basename.
 

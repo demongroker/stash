@@ -198,7 +198,7 @@ object CompressManager {
         if (outDurMs <= 0 || kotlin.math.abs(outDurMs - job.durationMs) > 2000) add("Duration mismatch ($outDurMs ms vs ${job.durationMs} ms)")
         if (outSize <= 0 || outSize >= job.sourceSize) add("Output is not smaller (${outSize / 1024} KB vs ${job.sourceSize / 1024} KB)")
         if (outTracks < 1) add("No playable video track")
-        if (result.audioNote == "audio copied" && outTracks < srcTracks) add("Track count below source ($outTracks < $srcTracks)")
+        if ((result.audioNote == "audio copied" || result.audioNote == "audio transcoded to AAC") && outTracks < srcTracks) add("Track count below source ($outTracks < $srcTracks)")
       }
       if (problems.isNotEmpty()) {
         tmp.delete()
@@ -291,31 +291,51 @@ object CompressManager {
     val durUs = if (vFormat.containsKey(MediaFormat.KEY_DURATION)) vFormat.getLong(MediaFormat.KEY_DURATION) else job.durationMs * 1000
     val framesTotal = ((durUs / 1_000_000.0) * srcFps).toInt().coerceAtLeast(1)
 
-    // Optional AAC passthrough track.
+    // Audio: AAC passes through; other codecs (AC3/EAC3/…) are transcoded to
+    // AAC in a temp audio-only MP4 first, then muxed in via the same pump.
     var audioExtractor: MediaExtractor? = null
     var audioFormat: MediaFormat? = null
-    var audioTrack = -1
-    var audioNote = "audio copied"
+    var audioNote = "no audio track"
+    var audioTemp: File? = null
+    var audioSourceUriOrFile: Any? = null
     runCatching {
       val probe = MediaExtractor()
       probe.setDataSource(ctx, uri, null)
+      var aIdx = -1
+      var aFmt: MediaFormat? = null
       for (i in 0 until probe.trackCount) {
         val f = probe.getTrackFormat(i)
         val m = f.getString(MediaFormat.KEY_MIME) ?: continue
-        if (m == "audio/mp4a-latm") {
-          audioTrack = i; audioFormat = f; break
-        }
+        if (m.startsWith("audio/")) { aIdx = i; aFmt = f; break }
       }
       probe.release()
-      if (audioTrack >= 0) {
-        val ax = MediaExtractor()
-        ax.setDataSource(ctx, uri, null)
-        ax.selectTrack(audioTrack)
-        audioExtractor = ax
-      } else {
-        audioNote = "source audio codec not AAC — output has video only"
+      if (aIdx >= 0 && aFmt != null) {
+        val mime = aFmt.getString(MediaFormat.KEY_MIME) ?: ""
+        if (mime == "audio/mp4a-latm") {
+          val ax = MediaExtractor()
+          ax.setDataSource(ctx, uri, null)
+          ax.selectTrack(aIdx)
+          audioExtractor = ax
+          audioFormat = aFmt
+          audioNote = "audio copied"
+        } else {
+          val aac = File(ctx.cacheDir, "compress-audio-${job.id}.mp4").apply { delete() }
+          if (transcodeAudioToAac(ctx, uri, aIdx, aFmt, aac)) {
+            val ax = MediaExtractor()
+            ax.setDataSource(aac.absolutePath)
+            val af = ax.getTrackFormat(0)
+            ax.selectTrack(0)
+            audioExtractor = ax
+            audioFormat = af
+            audioTemp = aac
+            audioNote = "audio transcoded to AAC"
+          } else {
+            aac.delete()
+            audioNote = "audio transcode failed — output has video only"
+          }
+        }
       }
-    }.onFailure { audioNote = "source audio codec not AAC — output has video only" }
+    }.onFailure { audioNote = "audio setup failed — output has video only" }
 
     val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_HEVC)
     val encFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, srcW, srcH).apply {
@@ -501,12 +521,132 @@ object CompressManager {
     runCatching { encoder.stop() }; runCatching { encoder.release() }
     runCatching { ax?.release() }
     extractor.release()
+    runCatching { audioTemp?.delete() }
     if (!cancelled && !stopOk) error("Muxer failed to finish the output")
     if (cancelled) return EncodeResult(frames, framesTotal, true, audioNote)
     if (audioSamples == 0 && aFmt != null) audioNote = "audio track could not be copied"
     val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1)
     return EncodeResult(frames, framesTotal, false, "$audioNote · ${"%.0f".format(frames * 1000.0 / elapsed)} fps · ${lastHeat} °C")
   }
+
+  /** Decode the source audio track and encode it to AAC-LC, writing an audio-only MP4. */
+  private fun transcodeAudioToAac(
+    ctx: Context,
+    uri: Uri,
+    trackIndex: Int,
+    srcFormat: MediaFormat,
+    outFile: File,
+  ): Boolean = runCatching {
+    val sampleRate = srcFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+    val channels = srcFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    val extractor = MediaExtractor()
+    extractor.setDataSource(ctx, uri, null)
+    extractor.selectTrack(trackIndex)
+    val decoder = MediaCodec.createDecoderByType(srcFormat.getString(MediaFormat.KEY_MIME)!!)
+    decoder.configure(srcFormat, null, null, 0)
+    decoder.start()
+    val encFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
+      setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+      setInteger(MediaFormat.KEY_BIT_RATE, 128000)
+      setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+    }
+    val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+    encoder.configure(encFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    encoder.start()
+    val muxer = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    var muxStarted = false
+    var aTrack = -1
+    val info = MediaCodec.BufferInfo()
+    var inputDone = false
+    var decDone = false
+    var encDone = false
+    var eosSignalled = false
+    var framesWritten = 0
+    val deadline = System.currentTimeMillis() + 15 * 60 * 1000L
+
+    var guardTick = 0
+    while (!encDone && System.currentTimeMillis() < deadline) {
+      if (guardTick++ % 200 == 0) {
+        val heat = readHeat(ctx)
+        if (heat >= HEAT_ABORT) error("Aborted: phone too hot ($heat °C) during audio transcode")
+        if (heat >= HEAT_PAUSE) { Thread.sleep(3000); continue }
+      }
+      if (!inputDone) {
+        val ib = decoder.dequeueInputBuffer(5_000)
+        if (ib >= 0) {
+          val buf = decoder.getInputBuffer(ib)!!
+          val size = extractor.readSampleData(buf, 0)
+          if (size < 0) {
+            decoder.queueInputBuffer(ib, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            inputDone = true
+          } else {
+            decoder.queueInputBuffer(ib, 0, size, extractor.sampleTime, 0)
+            extractor.advance()
+          }
+        }
+      }
+      if (!decDone) {
+        val di = decoder.dequeueOutputBuffer(info, 0)
+        if (di >= 0) {
+          if (info.size > 0) {
+            val pcm = decoder.getOutputBuffer(di)!!
+            pcm.position(info.offset); pcm.limit(info.offset + info.size)
+            var off = info.offset
+            var remaining = info.size
+            while (remaining > 0) {
+              val ei = encoder.dequeueInputBuffer(5_000)
+              if (ei < 0) break
+              val eb = encoder.getInputBuffer(ei)!!
+              val chunk = minOf(remaining, eb.capacity())
+              pcm.position(off); pcm.limit(off + chunk)
+              eb.clear(); eb.put(pcm); eb.flip()
+              encoder.queueInputBuffer(ei, 0, chunk, info.presentationTimeUs, 0)
+              off += chunk; remaining -= chunk
+            }
+          }
+          decoder.releaseOutputBuffer(di, false)
+          if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) decDone = true
+        }
+      }
+      if (decDone && !eosSignalled) {
+        val ei = encoder.dequeueInputBuffer(5_000)
+        if (ei >= 0) {
+          encoder.queueInputBuffer(ei, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+          eosSignalled = true
+        }
+      }
+      while (true) {
+        val oi = encoder.dequeueOutputBuffer(info, 0)
+        if (oi == MediaCodec.INFO_TRY_AGAIN_LATER) break
+        if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+          if (!muxStarted) {
+            aTrack = muxer.addTrack(encoder.outputFormat)
+            muxer.start()
+            muxStarted = true
+          }
+          continue
+        }
+        if (oi >= 0) {
+          if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+          if (info.size > 0 && muxStarted) {
+            val eb = encoder.getOutputBuffer(oi)!!
+            eb.position(info.offset); eb.limit(info.offset + info.size)
+            muxer.writeSampleData(aTrack, eb, info)
+            framesWritten++
+          }
+          encoder.releaseOutputBuffer(oi, false)
+          if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { encDone = true; break }
+        }
+      }
+      Thread.sleep(1)
+    }
+    if (muxStarted) runCatching { muxer.stop() }
+    runCatching { muxer.release() }
+    runCatching { decoder.stop() }; runCatching { decoder.release() }
+    runCatching { encoder.stop() }; runCatching { encoder.release() }
+    runCatching { extractor.release() }
+    encDone && framesWritten > 0 && outFile.length() > 0
+  }.getOrDefault(false)
 
   private fun probeDurationMs(file: File): Long {
     val fromExtractor = runCatching {
