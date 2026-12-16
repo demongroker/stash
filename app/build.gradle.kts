@@ -14,8 +14,8 @@ android {
     applicationId = "com.demongroker.stash"
     minSdk = 29
     targetSdk = 36
-    versionCode = 11
-    versionName = "0.3.1"
+    versionCode = 12
+    versionName = "0.3.2"
 
     vectorDrawables {
       useSupportLibrary = true

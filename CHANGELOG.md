@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — banner keeps last completed subtitle count during a scan
+
+- `loadCached` no longer derives the banner count from cached titles (which
+  briefly showed "2 files" mid-scan). `SafStore.subtitleCount` persists the
+  last completed SAF walk's total and is updated only when a scan finishes, so
+  the banner holds the previous settled value until the new walk completes.
+
 ## 0.3.1 — fix Apply as copy path relative to SAF tree root
 
 - `SubtitleWriter.writeCopy` now resolves the video directory relative to the

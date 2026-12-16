@@ -90,7 +90,8 @@ object StashState {
         titles = rows.map { it.toStashTitle() }
         scanned = true
         safScanned = SafStore.tree(context) != null
-        subtitleFiles = titles.count { it.externalSub != null }
+        // Previous completed walk's count: never publish a partial mid-scan number.
+        subtitleFiles = SafStore.subtitleCount(context)
       }
     }
   }
@@ -110,6 +111,7 @@ object StashState {
           safScanned = result.safScanned
           subtitleFiles = result.subtitleFiles
           subFiles = result.subFiles
+          SafStore.setSubtitleCount(context, result.subtitleFiles)
           scanned = true
           message = null
         }

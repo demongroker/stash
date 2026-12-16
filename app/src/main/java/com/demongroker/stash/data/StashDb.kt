@@ -78,6 +78,7 @@ private val Context.stashPreferences by preferencesDataStore(name = "stash_prefs
 object SafStore {
   private val TREE_KEY = stringPreferencesKey("subtitle_tree_uri")
   private val TREES_KEY = stringSetPreferencesKey("subtitle_tree_uris")
+  private val SUB_COUNT_KEY = androidx.datastore.preferences.core.intPreferencesKey("subtitle_file_count")
 
   suspend fun trees(context: Context): List<Uri> {
     val prefs = context.stashPreferences.data.first()
@@ -94,6 +95,14 @@ object SafStore {
       it[TREES_KEY] = setOf(uri.toString())
       it[TREE_KEY] = uri.toString()
     }
+  }
+
+  /** Last completed SAF walk's subtitle file count (shown while a new scan runs). */
+  suspend fun subtitleCount(context: Context): Int =
+    context.stashPreferences.data.first()[SUB_COUNT_KEY] ?: 0
+
+  suspend fun setSubtitleCount(context: Context, count: Int) {
+    context.stashPreferences.edit { it[SUB_COUNT_KEY] = count }
   }
 
   /** Add folder: keeps existing grants and adds this tree (deduped). Returns all trees. */
