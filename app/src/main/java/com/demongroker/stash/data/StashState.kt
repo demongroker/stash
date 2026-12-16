@@ -73,7 +73,13 @@ object StashState {
         val ext = SubtitleLogic.extensionOf(name)
         (ext == "srt" || ext == "vtt") && SubtitleLogic.normalizeStem(name) == target
       }
-      .sortedWith(compareBy({ !it.first.lowercase().contains(".en") }, { it.first.lowercase() }))
+      .sortedWith(
+        compareBy(
+          { !it.first.lowercase().contains(".synced") },
+          { !it.first.lowercase().contains(".en") },
+          { it.first.lowercase() },
+        ),
+      )
   }
 
   /** Parses the first cues of a subtitle URI via SubtitleProbe.readText. */

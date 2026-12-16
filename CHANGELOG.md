@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — synced copies are first-class subtitle candidates
+
+- `SubtitleLogic.normalizeStem` strips the trailing `synced` token, and
+  `pickCandidate` (and the Fix-subs candidate list) ranks `*.synced.srt` ahead
+  of `.en` variants, so a kept Apply-as-copy result is what the verdict cites.
+- Fix-subs sheet warns when the current drift is larger than the ±10 s nudge
+  ("Apply as copy alone won't clear the verdict").
+
 ## 0.3.2 — banner keeps last completed subtitle count during a scan
 
 - `loadCached` no longer derives the banner count from cached titles (which

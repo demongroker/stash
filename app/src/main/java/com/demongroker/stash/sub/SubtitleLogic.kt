@@ -38,7 +38,7 @@ object SubtitleLogic {
     "ar", "ara", "arabic", "fr", "fre", "fra", "french", "es", "spa", "spanish",
     "de", "ger", "deu", "german", "nl", "dut", "nld", "dutch", "jp", "ja", "jpn",
     "japanese", "ko", "kor", "korean", "zh", "chi", "zho", "chinese", "hi", "hin",
-    "hindi", "force", "forced", "sdh", "cc", "hi", "hardsub", "softsub", "default",
+    "hindi", "force", "forced", "sdh", "cc", "hi", "hardsub", "softsub", "default", "synced",
   )
 
   private val RELEASE_TOKENS = setOf(
@@ -81,7 +81,13 @@ object SubtitleLogic {
     if (target.isEmpty()) return null
     return subtitleNames
       .filter { isSubtitleFile(it) && normalizeStem(it) == target }
-      .sortedWith(compareBy({ !it.lowercase().contains(".en") }, { it.lowercase() }))
+      .sortedWith(
+        compareBy(
+          { !it.lowercase().contains(".synced") },
+          { !it.lowercase().contains(".en") },
+          { it.lowercase() },
+        ),
+      )
       .firstOrNull()
   }
 

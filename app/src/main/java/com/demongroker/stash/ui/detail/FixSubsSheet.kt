@@ -105,6 +105,13 @@ fun FixSubsSheet(
         TextButton(onClick = onDismiss) { Text("Close") }
         return@Column
       }
+      if (kotlin.math.abs(title.driftSeconds) > 10) {
+        Text(
+          "Drift is ${kotlin.math.abs(title.driftSeconds)} s — beyond the ±10 s nudge. Apply as copy alone won't clear the verdict.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
       Text(
         "Candidates (${candidates.size})",
         style = MaterialTheme.typography.labelLarge,

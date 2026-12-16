@@ -144,6 +144,24 @@ Fourth
   }
 
   @Test
+  fun syncedCopyNormalisesToVideoStemAndWinsCandidatePick() {
+    assertEquals(
+      SubtitleLogic.normalizeStem("3 Idiots (2009).mkv"),
+      SubtitleLogic.normalizeStem("3 Idiots (2009).synced.srt"),
+    )
+    val picked = SubtitleLogic.pickCandidate(
+      "3 Idiots (2009).mkv",
+      listOf("3 Idiots (2009).en.srt", "3 Idiots (2009).synced.srt"),
+    )
+    assertEquals("3 Idiots (2009).synced.srt", picked)
+    // Without a synced copy the .en file is still preferred.
+    assertEquals(
+      "3 Idiots (2009).en.srt",
+      SubtitleLogic.pickCandidate("3 Idiots (2009).mkv", listOf("3.Idiots.2009.en.srt", "3 Idiots (2009).en.srt")),
+    )
+  }
+
+  @Test
   fun relativeDirSegmentsStripsTreeRootNameAndKeepsSubdirs() {
     val path = "Stash/Films/3 Idiots (2009)/3 Idiots (2009).mkv"
     assertEquals(listOf("Films", "3 Idiots (2009)"), SubtitleWriter.relativeDirSegments(path, "Stash"))
