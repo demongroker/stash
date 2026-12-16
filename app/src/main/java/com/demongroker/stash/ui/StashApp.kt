@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +45,7 @@ data object InboxRoute
 const val FILTER_ALL = "all"
 
 @Composable
-fun StashApp() {
+fun StashApp(openToday: Boolean = false, onOpenTodayHandled: () -> Unit = {}) {
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   val destination = backStackEntry?.destination
@@ -55,6 +56,13 @@ fun StashApp() {
       popUpTo(navController.graph.findStartDestination().id) { saveState = true }
       launchSingleTop = true
       restoreState = true
+    }
+  }
+
+  LaunchedEffect(openToday) {
+    if (openToday) {
+      select(TodayRoute)
+      onOpenTodayHandled()
     }
   }
 

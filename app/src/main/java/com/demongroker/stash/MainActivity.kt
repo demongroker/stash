@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
   /** One scan per activity instance; resumes reload the cached result instead. */
   private var scanRequested = false
 
+  private var openToday by androidx.compose.runtime.mutableStateOf(false)
+
   private val notificationLauncher =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
       // Shown or not, the foreground ScanService still runs; this only lets the
@@ -48,10 +50,11 @@ class MainActivity : ComponentActivity() {
     InboxStore.load(applicationContext)
     CompressManager.init(applicationContext)
     handleInboxIntent(intent)
+    openToday = intent?.action == ACTION_OPEN_TODAY
     enableEdgeToEdge()
     setContent {
       StashTheme {
-        StashApp()
+        StashApp(openToday = openToday, onOpenTodayHandled = { openToday = false })
       }
     }
     lifecycleScope.launch {
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     handleInboxIntent(intent)
+    if (intent.action == ACTION_OPEN_TODAY) openToday = true
   }
 
   /** Stash Inbox share-target: ACTION_SEND video or text/plain. */
@@ -126,5 +130,9 @@ class MainActivity : ComponentActivity() {
     if (scanRequested || StashState.scanning) return
     scanRequested = true
     ScanService.start(applicationContext)
+  }
+
+  companion object {
+    const val ACTION_OPEN_TODAY = "com.demongroker.stash.OPEN_TODAY"
   }
 }

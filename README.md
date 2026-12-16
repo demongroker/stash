@@ -13,12 +13,12 @@ it in one tap. Offline: no backend, no accounts, no INTERNET permission.
 
 | Stage | Scope | State |
 | --- | --- | --- |
-| M0 | Shell: theme, nav, Today/Library/Detail with fake data, signed CI | in progress |
-| M1 | MediaStore index, Room, poster fallback, search, filters, selection | planned |
+| M0 | Shell: theme, nav, Today/Library/Detail with fake data, signed CI | shipped |
+| M1 | MediaStore index, Room, poster fallback, search, filters, selection | shipped |
 | M2 | Subtitle health probe, drift verdict, fix sheet, report card PNG | shipped 0.3.0 |
-| M3 | Play in Vela, share in/out, Inbox, copy path | planned |
-| M4 | MediaCodec HEVC spike, compress queue with heat guard | planned |
-| M5 | Widget, Quick Settings tile, polish, accessibility pass | planned |
+| M3 | Play in Vela, share in/out, Inbox, copy path | shipped 0.3.7 |
+| M4 | MediaCodec HEVC spike, compress queue with heat guard | shipped 0.4.2 |
+| M5 | Widget, Quick Settings tile, polish, accessibility pass | in progress 0.5.0 |
 
 ## Build
 

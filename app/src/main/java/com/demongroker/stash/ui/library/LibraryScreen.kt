@@ -42,6 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -255,6 +257,14 @@ fun LibraryScreen(
   }
 }
 
+private fun posterVerdict(state: SubtitleState): String = when (state) {
+  SubtitleState.MISSING -> "needs subtitles"
+  SubtitleState.DRIFT -> "subtitles out of sync"
+  SubtitleState.MISMATCH -> "subtitle mismatch"
+  SubtitleState.OK -> "subtitles OK"
+  SubtitleState.NOT_SCANNED -> "not scanned"
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PosterTile(
@@ -267,6 +277,9 @@ private fun PosterTile(
     modifier = Modifier
       .aspectRatio(2f / 3f)
       .clip(RoundedCornerShape(16.dp))
+      .semantics {
+        contentDescription = "${title.name}, ${posterVerdict(title.subtitleState)}"
+      }
       .combinedClickable(onClick = onClick, onLongClick = onLongClick)
       .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.Transparent),
   ) {

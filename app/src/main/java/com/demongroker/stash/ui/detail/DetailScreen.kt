@@ -38,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -145,7 +147,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
       )
     },
     snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = { ActionRow(onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { showCompress = true }, onShare = { scope.launch { shareVideo(context, title, snackbarHostState) } }) },
+    bottomBar = { ActionRow(titleName = title.name, onPlay = { scope.launch { playInVela(context, title, snackbarHostState) } }, onFix = { showFix = true }, onCompress = { showCompress = true }, onShare = { scope.launch { shareVideo(context, title, snackbarHostState) } }) },
   ) { padding ->
     Column(
       modifier = Modifier
@@ -306,6 +308,7 @@ private fun ChipRow(title: StashTitle) {
 
 @Composable
 private fun ActionRow(
+  titleName: String,
   onPlay: () -> Unit,
   onFix: () -> Unit,
   onCompress: () -> Unit,
@@ -323,22 +326,34 @@ private fun ActionRow(
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
           onClick = onPlay,
-          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-        ) { Text("Play in Vela", maxLines = 1) }
+          modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "Play $titleName in Vela" },
+        ) { Text("Play in Vela") }
         OutlinedButton(
           onClick = onFix,
-          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-        ) { Text("Fix subs", maxLines = 1) }
+          modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "Fix subtitles for $titleName" },
+        ) { Text("Fix subs") }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
           onClick = onCompress,
-          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-        ) { Text("Compress", maxLines = 1) }
+          modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "Compress $titleName" },
+        ) { Text("Compress") }
         OutlinedButton(
           onClick = onShare,
-          modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-        ) { Text("Share", maxLines = 1) }
+          modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "Share $titleName" },
+        ) { Text("Share") }
       }
     }
   }

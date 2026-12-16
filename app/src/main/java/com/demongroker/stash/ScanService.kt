@@ -41,15 +41,22 @@ class ScanService : Service() {
     } else {
       startForeground(NOTIFICATION_ID, notification)
     }
+    running = true
+    StashTileService.requestUpdate(this)
     scope.launch {
       StashState.refresh(applicationContext)
+      running = false
+      WidgetSnapshot.publish(applicationContext)
+      StashTileService.requestUpdate(applicationContext)
       stopSelf()
     }
     return START_NOT_STICKY
   }
 
   override fun onDestroy() {
+    running = false
     scope.cancel()
+    StashTileService.requestUpdate(applicationContext)
     super.onDestroy()
   }
 
@@ -77,6 +84,7 @@ class ScanService : Service() {
       .build()
 
   companion object {
+    @Volatile var running: Boolean = false
     private const val CHANNEL_ID = "library_scan"
     private const val NOTIFICATION_ID = 41
 

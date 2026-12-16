@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — M5: widget, Quick Settings tile, accessibility polish
+
+- **Home-screen widget (4×1)** reading only the cached snapshot: Needs
+  subtitles · Heavy · storage free % · temp, "Scan in Stash" when no data yet;
+  tapping opens MainActivity on the Today tab (ACTION_OPEN_TODAY); refreshed
+  from StashState/ScanService via local snapshot prefs — no INTERNET permission.
+- **Quick Settings tile "Stash scan"** (TileService): active while ScanService
+  runs; tap idle → starts existing foreground scan, tap while running → opens
+  the app (no second scan); unlocks first if locked.
+- **Accessibility**: poster cards announce title + subtitle verdict; Detail
+  buttons announce "Play <title> in Vela", "Fix subs for <title>",
+  "Compress <title>", "Share <title>"; remove maxLines clipping on action
+  buttons; job progress line is a polite live region; Today report flow
+  announces progress.
+- README stages table corrected: M0–M4 shipped, M5 in progress.
+
 ## 0.4.2 — fix Undo/purge after Remove original
 
 - `originalDoc` now looks up the renamed sibling by exact name in the same SAF

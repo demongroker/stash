@@ -2,6 +2,7 @@ package com.demongroker.stash.data
 
 import android.content.Context
 import com.demongroker.stash.ScanService
+import com.demongroker.stash.WidgetSnapshot
 import com.demongroker.stash.sub.Cue
 import com.demongroker.stash.sub.SubtitleLogic
 import com.demongroker.stash.sub.SubtitleProbe
@@ -98,6 +99,7 @@ object StashState {
         safScanned = SafStore.tree(context) != null
         // Previous completed walk's count: never publish a partial mid-scan number.
         subtitleFiles = SafStore.subtitleCount(context)
+        WidgetSnapshot.publish(context)
       }
     }
   }
@@ -125,7 +127,10 @@ object StashState {
     } catch (e: Throwable) {
       withContext(Dispatchers.Main) { message = "Scan failed: ${e.message}" }
     } finally {
-      withContext(Dispatchers.Main) { scanning = false }
+      withContext(Dispatchers.Main) {
+        scanning = false
+        WidgetSnapshot.publish(context)
+      }
       mutex.unlock()
     }
   }
@@ -161,6 +166,7 @@ object StashState {
       batteryPct = pct
       heatC = heat
       statsLoaded = true
+      WidgetSnapshot.publish(context)
     }
   }
 
