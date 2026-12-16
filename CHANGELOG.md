@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.8 — on-disk case preserved in displayed/copied path
+
+- M3 accepted on device (0.3.7).
+- `StashScanner` keeps the raw `RELATIVE_PATH` for `StashTitle.path` (display +
+  copy) while still using the lowercased value for root/isClip matching, so the
+  Detail path reads `Stash/Films/3 Idiots (2009)/…` and pastes validly into
+  Termux/Linux.
+
 ## 0.3.7 — M3 complete: Stash Inbox share-target + copy path
 
 - Stash Inbox: MainActivity receives ACTION_SEND `video/*` (stored as content

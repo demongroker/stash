@@ -72,7 +72,8 @@ object StashScanner {
       val iDate = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
       val iPath = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
       while (cursor.moveToNext()) {
-        val relPath = (cursor.getString(iPath) ?: "").lowercase()
+        val rawRelPath = cursor.getString(iPath) ?: ""
+        val relPath = rawRelPath.lowercase()
         if (VIDEO_ROOTS.none { relPath.startsWith(it) || relPath.startsWith("$it/") }) continue
         val displayName = cursor.getString(iName) ?: continue
         val id = cursor.getLong(iId)
@@ -116,7 +117,8 @@ object StashScanner {
           driftSeconds = verdict.driftSeconds,
           tracks = buildTracks(verdict, embedded.subtitleTracks),
           posterHue = abs(safeName.hashCode()) % 360,
-          path = relPath + displayName,
+          // Keep the on-disk case for display/copy; matching above uses lowercase.
+          path = rawRelPath + displayName,
           embeddedTracks = embedded.subtitleTracks,
           externalSub = candidate,
           detail = verdict.detail,
