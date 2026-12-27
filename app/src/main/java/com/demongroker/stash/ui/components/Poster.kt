@@ -1,5 +1,8 @@
 package com.demongroker.stash.ui.components
 
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -7,11 +10,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -20,28 +28,45 @@ import androidx.compose.ui.unit.sp
 import com.demongroker.stash.data.StashTitle
 import com.demongroker.stash.data.SubtitleState
 import com.demongroker.stash.ui.theme.Palette
+import com.demongroker.stash.util.PosterLoader
 
-/** Placeholder poster: a tinted letter tile until real artwork is indexed (M1). */
+/** Local poster when one is indexed; tinted letter tile otherwise. */
 @Composable
 fun PosterArt(
   title: StashTitle,
   modifier: Modifier = Modifier,
   cornerRadius: Dp = 16.dp,
   letterSize: TextUnit = 44.sp,
+  loadWidthPx: Int = 480,
 ) {
+  val context = LocalContext.current
   val base = Color.hsl(title.posterHue.toFloat(), 0.42f, 0.30f)
+  val poster by produceState<Bitmap?>(initialValue = null, title.posterUri, loadWidthPx) {
+    value = title.posterUri
+      ?.takeIf { it.isNotBlank() }
+      ?.let { runCatching { PosterLoader.load(context.applicationContext, Uri.parse(it), loadWidthPx) }.getOrNull() }
+  }
   Box(
     modifier = modifier
       .clip(RoundedCornerShape(cornerRadius))
       .background(Brush.verticalGradient(listOf(base, base.copy(alpha = 0.65f)))),
     contentAlignment = Alignment.Center,
   ) {
-    Text(
-      text = title.name.take(1).uppercase(),
-      fontSize = letterSize,
-      fontWeight = FontWeight.Bold,
-      color = Color.White.copy(alpha = 0.35f),
-    )
+    if (poster != null) {
+      Image(
+        bitmap = poster!!.asImageBitmap(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.matchParentSize(),
+      )
+    } else {
+      Text(
+        text = title.name.take(1).uppercase(),
+        fontSize = letterSize,
+        fontWeight = FontWeight.Bold,
+        color = Color.White.copy(alpha = 0.35f),
+      )
+    }
   }
 }
 

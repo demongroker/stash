@@ -37,7 +37,9 @@ object StashScanner {
 
   suspend fun scan(context: Context): ScanResult = withContext(Dispatchers.IO) {
     val trees = SafStore.trees(context)
-    val subtitles: List<Pair<String, Uri>> = trees.flatMap { collectSubtitles(context, it) }.distinctBy { it.second }
+    val perTree = trees.map { collectTreeFiles(context, it) }
+    val subtitles: List<Pair<String, Uri>> = perTree.flatMap { it.subtitles }.distinctBy { it.second }
+    val artworks: List<ArtworkFile> = perTree.flatMap { it.artworks }.distinctBy { it.uri }
     val subNames = subtitles.map { it.first }
     val subUris = subtitles.toMap()
     val safScanned = trees.isNotEmpty()
@@ -101,6 +103,8 @@ object StashScanner {
           subtitleFiles = subtitles.size,
         )
         val bitrateKbps = if (duration > 0) ((size * 8) / duration).toInt() else 0
+        val storedPath = rawRelPath + displayName
+        val poster = ArtworkLogic.pick(artworks, storedPath)
         val title = StashTitle(
           id = "m$id-$safeName",
           name = prettyName(displayName),
@@ -118,10 +122,11 @@ object StashScanner {
           tracks = buildTracks(verdict, embedded.subtitleTracks),
           posterHue = abs(safeName.hashCode()) % 360,
           // Keep the on-disk case for display/copy; matching above uses lowercase.
-          path = rawRelPath + displayName,
+          path = storedPath,
           embeddedTracks = embedded.subtitleTracks,
           externalSub = candidate,
           detail = verdict.detail,
+          posterUri = poster?.uri,
         )
         out.add(title)
         uriById[title.id] = uri.toString()
@@ -150,10 +155,16 @@ object StashScanner {
     }
   }
 
-  private suspend fun collectSubtitles(context: Context, treeUri: Uri): List<Pair<String, Uri>> {
-    val root = DocumentFile.fromTreeUri(context, treeUri) ?: return emptyList()
-    val found = ArrayList<Pair<String, Uri>>()
-    fun walk(dir: DocumentFile, depth: Int) {
+  private data class TreeFiles(
+    val subtitles: List<Pair<String, Uri>>,
+    val artworks: List<ArtworkFile>,
+  )
+
+  private suspend fun collectTreeFiles(context: Context, treeUri: Uri): TreeFiles {
+    val root = DocumentFile.fromTreeUri(context, treeUri) ?: return TreeFiles(emptyList(), emptyList())
+    val subtitles = ArrayList<Pair<String, Uri>>()
+    val artworks = ArrayList<ArtworkFile>()
+    fun walk(dir: DocumentFile, depth: Int, folderName: String) {
       if (depth > MAX_SUBTITLE_DEPTH) return
       val children = try {
         dir.listFiles()
@@ -162,16 +173,22 @@ object StashScanner {
       }
       for (child in children) {
         val name = child.name ?: continue
-        if (child.isDirectory) {
-          if (name.startsWith(".")) continue
-          walk(child, depth + 1)
-        } else if (child.isFile && SubtitleLogic.isSubtitleFile(name)) {
-          found.add(name to child.uri)
+        when {
+          child.isDirectory -> {
+            if (name.startsWith(".")) continue
+            walk(child, depth + 1, name)
+          }
+          child.isFile && SubtitleLogic.isSubtitleFile(name) -> {
+            subtitles.add(name to child.uri)
+          }
+          child.isFile && ArtworkLogic.isImageFile(name) -> {
+            artworks.add(ArtworkFile(folderName, name, child.uri.toString()))
+          }
         }
       }
     }
-    walk(root, 0)
-    return found
+    walk(root, 0, root.name.orEmpty())
+    return TreeFiles(subtitles, artworks)
   }
 
   private fun safeFileName(name: String): String = name.replace(Regex("""[^A-Za-z0-9._-]"""), "_").take(60)

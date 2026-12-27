@@ -26,8 +26,8 @@ object LibraryFilter {
       NO_SUBS -> titles.filter { !it.isClip && it.subtitleState == SubtitleState.MISSING }
       HEAVY -> titles.filter { it.bitrateKbps >= 3000 }
       NEW -> titles.filter { it.addedDaysAgo == 0 }
-      // M0 has no artwork on any fake title, so "No artwork" matches everything.
-      NO_ARTWORK, ALL -> titles
+      NO_ARTWORK -> titles.filter { it.posterUri.isNullOrBlank() }
+      ALL -> titles
       else -> titles
     }
     val needle = query.trim().lowercase()

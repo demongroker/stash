@@ -33,6 +33,8 @@ data class StashTitle(
   val externalSub: String? = null,
   /** One-line subtitle verdict detail for the Detail screen. */
   val detail: String = "",
+  /** Local poster image URI found by the SAF artwork walk, if any. */
+  val posterUri: String? = null,
 )
 
 /**

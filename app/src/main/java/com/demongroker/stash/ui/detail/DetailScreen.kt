@@ -172,6 +172,7 @@ fun DetailScreen(titleId: String, onBack: () -> Unit) {
           modifier = Modifier.size(posterWidth, posterHeight),
           cornerRadius = 16.dp,
           letterSize = 64.sp,
+          loadWidthPx = 1000,
         )
       }
       Text(text = title.name, style = MaterialTheme.typography.displaySmall)

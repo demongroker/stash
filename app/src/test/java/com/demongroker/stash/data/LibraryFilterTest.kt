@@ -44,4 +44,13 @@ class LibraryFilterTest {
   fun unknownSearchReturnsEmptyList() {
     assertTrue(LibraryFilter.apply(titles, LibraryFilter.ALL, "no-such-title").isEmpty())
   }
+
+  @Test
+  fun noArtworkFilterSkipsTitlesThatHavePosters() {
+    val withPoster = titles.first().copy(posterUri = "content://stash/poster")
+    val mixed = listOf(withPoster) + titles.drop(1)
+    val result = LibraryFilter.apply(mixed, LibraryFilter.NO_ARTWORK, "")
+    assertEquals(titles.size - 1, result.size)
+    assertTrue(result.none { it.id == withPoster.id })
+  }
 }

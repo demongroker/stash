@@ -14,7 +14,7 @@ it in one tap. Offline: no backend, no accounts, no INTERNET permission.
 | Stage | Scope | State |
 | --- | --- | --- |
 | M0 | Shell: theme, nav, Today/Library/Detail with fake data, signed CI | shipped |
-| M1 | MediaStore index, Room, poster fallback, search, filters, selection | shipped |
+| M1 | MediaStore index, Room, poster fallback, search, filters, selection | shipped; local poster index 0.5.1 |
 | M2 | Subtitle health probe, drift verdict, fix sheet, report card PNG | shipped 0.3.0 |
 | M3 | Play in Vela, share in/out, Inbox, copy path | shipped 0.3.7 |
 | M4 | MediaCodec HEVC spike, compress queue with heat guard | shipped 0.4.2 |

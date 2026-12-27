@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1 — local poster artwork index
+
+- **Local poster discovery** during the existing SAF folder walk: `poster.*`,
+  `folder.*`, `cover.*`, `thumb.*`, `thumbnail.*`, or an image named after the
+  video (`<video>.jpg` / `-poster.jpg`). Matches by film folder; no INTERNET
+  permission and no new storage permission.
+- **Posters now render** in Library cards and Detail (decoded/cached from the
+  SAF URI with a memory-bounded loader); the tinted letter tile remains the
+  fallback when artwork is missing or cannot be decoded.
+- **No artwork filter is real**: matches only titles without an indexed poster
+  instead of every title.
+- Room schema v2 (`titles.posterUri`) with an in-place migration; existing scans
+  survive and are filled by the next scan.
+
 ## 0.5.0 — M5: widget, Quick Settings tile, accessibility polish
 
 - **Home-screen widget (4×1)** reading only the cached snapshot: Needs

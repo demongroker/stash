@@ -15,6 +15,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.first
 
 /** One scanned video file, as persisted by Room. */
@@ -39,6 +41,7 @@ data class TitleEntity(
   val externalSub: String?,
   val detail: String,
   val posterHue: Int,
+  val posterUri: String? = null,
 )
 
 @Dao
@@ -53,7 +56,7 @@ interface TitleDao {
   suspend fun clear()
 }
 
-@Database(entities = [TitleEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TitleEntity::class], version = 2, exportSchema = false)
 abstract class StashDb : RoomDatabase() {
   abstract fun dao(): TitleDao
 
@@ -61,13 +64,19 @@ abstract class StashDb : RoomDatabase() {
     @Volatile
     private var instance: StashDb? = null
 
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE titles ADD COLUMN posterUri TEXT")
+      }
+    }
+
     fun get(context: Context): StashDb =
       instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(
           context.applicationContext,
           StashDb::class.java,
           "stash.db",
-        ).build().also { instance = it }
+        ).addMigrations(MIGRATION_1_2).build().also { instance = it }
       }
   }
 }
@@ -147,6 +156,7 @@ fun TitleEntity.toStashTitle(): StashTitle {
     embeddedTracks = embeddedTracks,
     externalSub = externalSub,
     detail = detail,
+    posterUri = posterUri,
   )
 }
 
@@ -170,4 +180,5 @@ fun StashTitle.toEntity(uri: String?, detail: String = ""): TitleEntity = TitleE
   externalSub = externalSub,
   detail = detail,
   posterHue = posterHue,
+  posterUri = posterUri,
 )
