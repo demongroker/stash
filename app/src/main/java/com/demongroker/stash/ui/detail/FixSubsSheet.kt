@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 
 /**
  * M2 Fix subs sheet: candidate .srt variants for the film, first-three-cue
- * preview, ±10 s nudge (0.05 s slider step, snapped to 0.5 s), and "Apply as copy"
+ * preview, ±180 s nudge (0.5 s snapped slider), and "Apply as copy"
  * writing <name>.synced.srt next to the video without touching the original.
  * Nudge + selection are rememberSaveable so they survive rotation mid-sheet.
  */
@@ -59,7 +59,7 @@ fun FixSubsSheet(
   val scope = rememberCoroutineScope()
   val candidates = remember(title.id, StashState.subFiles) { StashState.candidatesFor(title) }
   var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-  // Hundredths of a second: range ±1000 = ±10 s, slider step ≈ 0.05 s, snapped to 0.5 s.
+  // Hundredths of a second: range ±18000 = ±180 s, snapped to 0.5 s.
   var nudgeTenths by rememberSaveable { mutableIntStateOf(0) }
   var rawText by remember(candidates) { mutableStateOf<String?>(null) }
   var cues by remember(candidates) { mutableStateOf<List<Cue>>(emptyList()) }
@@ -105,9 +105,9 @@ fun FixSubsSheet(
         TextButton(onClick = onDismiss) { Text("Close") }
         return@Column
       }
-      if (kotlin.math.abs(title.driftSeconds) > 10) {
+      if (kotlin.math.abs(title.driftSeconds) > 180) {
         Text(
-          "Drift is ${kotlin.math.abs(title.driftSeconds)} s — beyond the ±10 s nudge. Apply as copy alone won't clear the verdict.",
+          "Drift is ${kotlin.math.abs(title.driftSeconds)} s — beyond the ±180 s nudge. Apply as copy alone won't clear the verdict.",
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.error,
         )
@@ -130,8 +130,8 @@ fun FixSubsSheet(
       Slider(
         value = nudgeTenths.toFloat(),
         onValueChange = { nudgeTenths = it.roundToInt() },
-        valueRange = -1000f..1000f,
-        steps = 399,
+        valueRange = -18000f..18000f,
+        steps = 719,
       )
       Text(
         "Preview (first 3 cues, shifted)",

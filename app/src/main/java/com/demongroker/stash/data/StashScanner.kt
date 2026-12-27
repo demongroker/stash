@@ -196,6 +196,10 @@ object StashScanner {
   fun prettyName(fileName: String): String {
     var s = fileName.substringBeforeLast('.', fileName)
     s = s.replace(Regex("""[._]+"""), " ").replace(Regex("""\s+"""), " ").trim()
+    // The year has its own field; keep it out of the title.
+    s = s.replace(Regex("""\s*[\(\[]\d{4}[\)\]]\s*$"""), "").trim()
+    // Some download filenames lose the leading "T" ("he Knight House"); restore it.
+    if (s.startsWith("he ") && s.getOrNull(3)?.isUpperCase() == true) s = "T$s"
     return s.ifEmpty { fileName }
   }
 }

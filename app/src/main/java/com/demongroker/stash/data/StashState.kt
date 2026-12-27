@@ -10,8 +10,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.storage.StorageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -151,6 +153,22 @@ object StashState {
   suspend fun readDeviceStats(context: Context) {
     val (total, free, pct, heat) = withContext(Dispatchers.IO) {
       val stat = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          // StorageStatsManager matches Android Settings exactly; reflect for old SDK stubs.
+          val storageStats = context.getSystemService(Context.STORAGE_STATS_SERVICE)
+          if (storageStats != null) {
+            val getTotal = storageStats.javaClass.getMethod("getTotalBytes", java.util.UUID::class.java)
+            val getFree = storageStats.javaClass.getMethod("getFreeBytes", java.util.UUID::class.java)
+            val uuid = StorageManager.UUID_DEFAULT
+            (getTotal.invoke(storageStats, uuid) as Long) to
+              (getFree.invoke(storageStats, uuid) as Long)
+          } else {
+            null
+          }
+        } else {
+          null
+        }
+      }.getOrNull() ?: runCatching {
         val s = StatFs(Environment.getExternalStorageDirectory().absolutePath)
         s.totalBytes to s.availableBytes
       }.getOrNull()

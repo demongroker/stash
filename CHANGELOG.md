@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.3 — subtitle fixes and storage accuracy
+
+- **Fix subs nudge now covers ±180 s** (0.5 s snapped slider), so a subtitle that is
+  minutes out of sync can be corrected instead of only ±10 s; the red warning now
+  only appears beyond the new limit.
+- **Storage numbers now match Android Settings**: read via StorageStatsManager with
+  the same default volume as system settings, falling back to StatFs only if the
+  service is unavailable.
+- **Titles are cleaned up**: trailing `(YYYY)`/`[YYYY]` years are removed from the
+  display name (the year already has its own field), and download filenames that
+  lost the leading “T” (e.g. “he Knight House”) are restored to “The Knight House”.
+
 ## 0.5.2 — automatic video-frame thumbnails
 
 - **Automatic artwork without poster files**: when a title has no `poster.*` /
