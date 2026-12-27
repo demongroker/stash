@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 — new launcher icon
+
+- **Stash got a proper launcher icon**: emerald-to-teal play ring on a deep green-black
+  gradient, replacing the flat single-colour ring, with an Android 13+ monochrome
+  layer for themed icons (and matching round variant).
+
 ## 0.5.3 — subtitle fixes and storage accuracy
 
 - **Fix subs nudge now covers ±180 s** (0.5 s snapped slider), so a subtitle that is
