@@ -30,7 +30,7 @@ import com.demongroker.stash.data.SubtitleState
 import com.demongroker.stash.ui.theme.Palette
 import com.demongroker.stash.util.PosterLoader
 
-/** Local poster when one is indexed; tinted letter tile otherwise. */
+/** Local poster, then an automatic video frame, then a tinted letter tile. */
 @Composable
 fun PosterArt(
   title: StashTitle,
@@ -41,10 +41,17 @@ fun PosterArt(
 ) {
   val context = LocalContext.current
   val base = Color.hsl(title.posterHue.toFloat(), 0.42f, 0.30f)
-  val poster by produceState<Bitmap?>(initialValue = null, title.posterUri, loadWidthPx) {
-    value = title.posterUri
+  val poster by produceState<Bitmap?>(initialValue = null, title.posterUri, title.videoUri, loadWidthPx) {
+    val appContext = context.applicationContext
+    var bitmap = title.posterUri
       ?.takeIf { it.isNotBlank() }
-      ?.let { runCatching { PosterLoader.load(context.applicationContext, Uri.parse(it), loadWidthPx) }.getOrNull() }
+      ?.let { runCatching { PosterLoader.load(appContext, Uri.parse(it), loadWidthPx) }.getOrNull() }
+    if (bitmap == null) {
+      bitmap = title.videoUri
+        ?.takeIf { it.isNotBlank() }
+        ?.let { runCatching { PosterLoader.loadVideoFrame(appContext, Uri.parse(it), loadWidthPx) }.getOrNull() }
+    }
+    value = bitmap
   }
   Box(
     modifier = modifier

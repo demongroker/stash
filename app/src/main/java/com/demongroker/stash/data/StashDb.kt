@@ -157,6 +157,7 @@ fun TitleEntity.toStashTitle(): StashTitle {
     externalSub = externalSub,
     detail = detail,
     posterUri = posterUri,
+    videoUri = uri.ifBlank { null },
   )
 }
 

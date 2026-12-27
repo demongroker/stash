@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 — automatic video-frame thumbnails
+
+- **Automatic artwork without poster files**: when a title has no `poster.*` /
+  `cover.*` / matching image in its folder, Stash now loads a frame from the
+  video itself (system thumbnail first, `MediaMetadataRetriever` fallback).
+  Works entirely offline — no INTERNET permission, no new storage permission.
+- Poster images still win when present; the letter tile is now only the final
+  fallback if even a frame cannot be extracted.
+- Frames are decoded off the main thread and cached in the existing
+  memory-bounded LRU cache.
+
 ## 0.5.1 — local poster artwork index
 
 - **Local poster discovery** during the existing SAF folder walk: `poster.*`,

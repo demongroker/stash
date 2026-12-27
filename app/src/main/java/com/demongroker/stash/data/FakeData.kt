@@ -35,6 +35,8 @@ data class StashTitle(
   val detail: String = "",
   /** Local poster image URI found by the SAF artwork walk, if any. */
   val posterUri: String? = null,
+  /** SAF video URI used to generate an automatic frame thumbnail when no poster exists. */
+  val videoUri: String? = null,
 )
 
 /**
